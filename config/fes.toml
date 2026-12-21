@@ -1,0 +1,7 @@
+# The fes commit this distribution builds and ships (ADR 0015). The nightly
+# qualifies the pinned cores with fes's scripts at this commit, so it must be
+# a fes main commit that fes's own nightly has run. Moving it is a reviewed
+# PR: it is how kit software, OS images and fes-built cores reach the catalog.
+version = 1
+repo = "https://github.com/fes-system/fes"
+commit = "76682a059b1e4cdfcc2bebaf111724a58e9388cf"

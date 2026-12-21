@@ -1,0 +1,65 @@
+name: Distribution check
+# Every PR and push: the fes pin names a fes main commit, the pins pass fes's
+# registry and contract checks at that commit, and the catalog spec passes
+# fes's spec parser there. Pins are fetched only when config/cores.toml changes.
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: distribution
+          fetch-depth: 0
+          persist-credentials: false
+      - id: pin
+        working-directory: distribution
+        run: |
+          set -euo pipefail
+          commit=$(python3 -c 'import tomllib; d = tomllib.load(open("config/fes.toml", "rb")); assert set(d) == {"version", "repo", "commit"} and d["version"] == 1 and d["repo"] == "https://github.com/fes-system/fes"; print(d["commit"])')
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: fes-system/fes
+          ref: ${{ steps.pin.outputs.commit }}
+          path: fes
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The fes pin is on fes main
+        working-directory: fes
+        env:
+          COMMIT: ${{ steps.pin.outputs.commit }}
+        run: git merge-base --is-ancestor "$COMMIT" origin/main
+      - name: Changed paths
+        working-directory: distribution
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            git diff --name-only "$BASE" HEAD | jq -R . | jq -s . > "$RUNNER_TEMP/changed.json"
+          else
+            echo '["config/cores.toml"]' > "$RUNNER_TEMP/changed.json"
+          fi
+          cat "$RUNNER_TEMP/changed.json"
+      - name: Pins
+        working-directory: fes
+        env:
+          FES_DISTRIBUTION: ${{ github.workspace }}/distribution
+        run: python3 scripts/cores.py check --paths-json-file "$RUNNER_TEMP/changed.json"
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: fes/sources/FogCast/go.mod
+          cache: false
+      - name: Catalog spec
+        working-directory: fes/sources/FogCast
+        env:
+          FES_DISTRIBUTION: ${{ github.workspace }}/distribution
+        run: go test ./internal/catalogpublish -run '^TestOfficialSpec' -count=1 -v

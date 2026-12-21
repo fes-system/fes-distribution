@@ -1,0 +1,219 @@
+name: Distribution nightly
+# Qualifies the pinned cores (config/cores.toml) at the pinned fes commit
+# (config/fes.toml) and publishes release selections (ADR 0015). fes's scripts
+# run in a clean fes checkout with FES_DISTRIBUTION naming this checkout.
+# fes's own nightly at the pinned commit supplies the fpga-simulation and
+# PC/XT COM results; pinned native families simulate here.
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Space-separated board/core cells to rebuild even though nothing they own changed (e.g. de10-nano/fes.zx81)
+        required: false
+        default: ''
+permissions:
+  contents: read
+  actions: read
+jobs:
+  fes-nightly:
+    # The pinned fes commit and fes's nightly run at it.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      commit: ${{ steps.pin.outputs.commit }}
+      run_url: ${{ steps.run.outputs.run_url }}
+      producers_sha: ${{ steps.run.outputs.producers_sha }}
+      pcxt_com: ${{ steps.run.outputs.pcxt_com }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - id: pin
+        run: |
+          set -euo pipefail
+          commit=$(python3 -c 'import tomllib; d = tomllib.load(open("config/fes.toml", "rb")); assert d["version"] == 1 and d["repo"] == "https://github.com/fes-system/fes"; print(d["commit"])')
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - id: run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ steps.pin.outputs.commit }}
+        run: |
+          set -euo pipefail
+          # The newest completed main nightly of fes at the pin.
+          run=$(gh api "repos/fes-system/fes/actions/workflows/nightly.yml/runs?head_sha=$COMMIT&status=completed&per_page=20" \
+            --jq '[.workflow_runs[] | select(.head_branch == "main" and (.event == "schedule" or .event == "workflow_dispatch"))][0] // empty | "\(.id) \(.run_attempt)"')
+          [ -n "$run" ] || { echo "::error::fes's nightly has not run the pinned commit $COMMIT"; exit 1; }
+          read -r id attempt <<< "$run"
+          jobs=$(mktemp)
+          gh api --paginate "repos/fes-system/fes/actions/runs/$id/attempts/$attempt/jobs?per_page=100" --jq '.jobs[]' > "$jobs"
+          producers=$(jq -rs --arg sha "$COMMIT" '[.[] | select(.name | test("(^|/ )fpga-producer$"))] | if length == 1 and .[0].conclusion == "success" then $sha else "" end' "$jobs")
+          com=$(jq -rs '[.[] | select(.name == "pcxt-com")][0].conclusion // "skipped"' "$jobs")
+          echo "run_url=https://github.com/fes-system/fes/actions/runs/$id/attempts/$attempt" >> "$GITHUB_OUTPUT"
+          echo "producers_sha=$producers" >> "$GITHUB_OUTPUT"
+          echo "pcxt_com=$com" >> "$GITHUB_OUTPUT"
+  native-plan:
+    # Pinned native family repositories run their own full simulations on
+    # their assembled trees. A plan failure leaves the families out of the
+    # receipt, which holds their cells back.
+    needs: fes-nightly
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: distribution
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: fes-system/fes
+          ref: ${{ needs.fes-nightly.outputs.commit }}
+          path: fes
+          persist-credentials: false
+      - id: plan
+        working-directory: fes
+        env:
+          FES_DISTRIBUTION: ${{ github.workspace }}/distribution
+        run: |
+          set -euo pipefail
+          rows=$(python3 scripts/native_core.py simulations)
+          echo "matrix=$rows" >> "$GITHUB_OUTPUT"
+  native-simulation:
+    name: native-simulation (${{ matrix.simulation }}, ${{ matrix.target }})
+    needs: [fes-nightly, native-plan]
+    if: ${{ !cancelled() && needs.native-plan.result == 'success' && needs.native-plan.outputs.matrix != '[]' }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include: ${{ fromJSON(needs.native-plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: fes-system/fes
+          ref: ${{ needs.fes-nightly.outputs.commit }}
+          # Assembly exports fes at the family's fes_ref from this history.
+          fetch-depth: 0
+          persist-credentials: false
+      - id: verilator-cache
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ${{ runner.temp }}/fes-verilator
+          key: fes-verilator-ubuntu24-${{ runner.arch }}-${{ hashFiles('scripts/ci_verilator.sh') }}
+      - name: Build or restore the pinned simulation compiler
+        run: |
+          bash scripts/ci_verilator.sh "$RUNNER_TEMP/fes-verilator" "$RUNNER_TEMP/fes-verilator-build"
+          echo "VERILATOR_ROOT=$RUNNER_TEMP/fes-verilator/share/verilator" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/fes-verilator/bin" >> "$GITHUB_PATH"
+      - name: Assemble the family at its pin
+        env:
+          FAMILY_REPO: ${{ matrix.repo }}
+          FAMILY_COMMIT: ${{ matrix.commit }}
+        run: python3 scripts/native_core.py assemble --repo "$FAMILY_REPO" --commit "$FAMILY_COMMIT" --output "$RUNNER_TEMP/assembled"
+      - name: Simulate
+        env:
+          TARGETS: ${{ matrix.target }}
+        run: make -C "$RUNNER_TEMP/assembled/sources/misteross" $TARGETS
+  qualification:
+    needs: [fes-nightly, native-plan, native-simulation]
+    if: >-
+      !cancelled() && vars.FES_LOCAL_RUNNERS == 'true' && github.repository == 'fes-system/fes-distribution' &&
+      github.ref == 'refs/heads/main' && needs.fes-nightly.result == 'success' &&
+      needs.fes-nightly.outputs.producers_sha == needs.fes-nightly.outputs.commit
+    environment: pcxt-nightly-main
+    runs-on: [self-hosted, linux, x64, "${{ vars.FES_QUALIFICATION_RUNNER || 'fes-build' }}"]
+    timeout-minutes: 1440
+    concurrency:
+      group: fes-nightly-core-qualification
+      cancel-in-progress: false
+    steps:
+      - name: Remove stale qualification checkouts
+        # Sealed package outputs are read-only; make the stale tree writable first.
+        run: |
+          for tree in qualification distribution; do
+            if [ -e "$tree" ]; then chmod -R u+w -- "$tree"; fi
+            rm -rf -- "$tree"
+          done
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: distribution
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: fes-system/fes
+          ref: ${{ needs.fes-nightly.outputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+          path: qualification
+      - name: Qualify the pinned fes and cores and publish release selections
+        working-directory: qualification
+        env:
+          FES_DISTRIBUTION: ${{ github.workspace }}/distribution
+          SHA: ${{ needs.fes-nightly.outputs.commit }}
+          FES_RUN: ${{ needs.fes-nightly.outputs.run_url }}
+          PRODUCERS_SHA: ${{ needs.fes-nightly.outputs.producers_sha }}
+          PCXT_COM: ${{ needs.fes-nightly.outputs.pcxt_com }}
+          GH_TOKEN: ${{ github.token }}
+          REBUILD: ${{ inputs.rebuild }}
+          NATIVE_MATRIX: ${{ needs.native-plan.result == 'success' && needs.native-plan.outputs.matrix || '[]' }}
+          STORE: ${{ vars.FES_QUALIFICATION_STORE }}
+          CONFIG: ${{ vars.FES_QUALIFICATION_CONFIG }}
+          FES_CACHE_ROOT: ${{ vars.FES_QUALIFICATION_CACHE }}
+        run: |
+          set -eu
+          : "${STORE:?configure FES_QUALIFICATION_STORE}" "${CONFIG:?configure FES_QUALIFICATION_CONFIG}"
+          : "${FES_CACHE_ROOT:?configure the durable FES_QUALIFICATION_CACHE}"
+          test "$(git rev-parse HEAD)" = "$SHA"
+          receipt=$(mktemp "$RUNNER_TEMP/fes-full-sims-XXXXXXXX.json")
+          families=$(mktemp "$RUNNER_TEMP/fes-sim-families-XXXXXXXX.json")
+          native=$(mktemp "$RUNNER_TEMP/fes-native-sims-XXXXXXXX.json")
+          printf '%s\n' "$NATIVE_MATRIX" > "$native"
+          (while sleep 60; do echo "Core qualification still running at $(date -u +%FT%TZ) for fes $SHA"; done) &
+          heartbeat=$!
+          trap 'kill "$heartbeat" 2>/dev/null || true; wait "$heartbeat" 2>/dev/null || true; rm -f -- "$receipt" "$families" "$native"' EXIT
+          # Each cell needs only its own simulation families; one failing
+          # family holds back the cells that compile it, not every core.
+          python3 -m scripts.nightly_simulations --output "$families" --native-matrix "$native" --fes-run "$FES_RUN"
+          jq -n --arg main "$SHA" --arg producers "$PRODUCERS_SHA" --arg com "$PCXT_COM" \
+            --slurpfile families "$families" --arg fes_run "$FES_RUN" \
+            --arg url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT" \
+            '{main:$main,producers_sha:$producers,families:$families[0],pcxt_com:$com,run_url:$url,fes_run_url:$fes_run}' > "$receipt"
+          rebuild=()
+          for cell in $REBUILD; do
+            [[ "$cell" =~ ^de(10|25)-nano/fes\.[a-z0-9-]+$ ]] || { echo "invalid rebuild cell: $cell" >&2; exit 1; }
+            rebuild+=(--rebuild "$cell")
+          done
+          python3 scripts/nightly_qualification.py --store "$STORE" run --config "$CONFIG" --sha "$SHA" --simulations "$receipt" "${rebuild[@]}"
+  report:
+    # One tracking issue per failing night. A cancelled run files nothing.
+    needs: [fes-nightly, native-plan, native-simulation, qualification]
+    if: ${{ always() && (needs.fes-nightly.result == 'failure' || needs.native-plan.result == 'failure' || needs.native-simulation.result == 'failure' || needs.qualification.result == 'failure') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Open or update the nightly issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FES: ${{ needs.fes-nightly.outputs.commit }}
+          RESULT: fes-nightly=${{ needs.fes-nightly.result }} native-plan=${{ needs.native-plan.result }} native-simulation=${{ needs.native-simulation.result }} qualification=${{ needs.qualification.result }}
+        run: |
+          title='Distribution nightly failing'
+          body=$(printf '%s\n\n- Run: %s\n- fes pin: %s\n- Result: %s\n' \
+            "$(date -u +%Y-%m-%d) distribution nightly did not pass." "$RUN_URL" "${FES:-unknown}" "$RESULT")
+          number=$(gh issue list --state open --label nightly-regression --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh label create nightly-regression --color B60205 --description 'Nightly failure' 2>/dev/null || true
+            gh issue create --title "$title" --label nightly-regression --body "$body"
+          fi
