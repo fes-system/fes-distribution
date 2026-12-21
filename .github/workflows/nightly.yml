@@ -180,9 +180,9 @@ jobs:
           # family holds back the cells that compile it, not every core.
           python3 -m scripts.nightly_simulations --output "$families" --native-matrix "$native" --fes-run "$FES_RUN"
           jq -n --arg main "$SHA" --arg producers "$PRODUCERS_SHA" --arg com "$PCXT_COM" \
-            --slurpfile families "$families" --arg fes_run "$FES_RUN" \
+            --slurpfile families "$families" --arg fes_run "$FES_RUN" --arg distribution "$GITHUB_SHA" \
             --arg url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT" \
-            '{main:$main,producers_sha:$producers,families:$families[0],pcxt_com:$com,run_url:$url,fes_run_url:$fes_run}' > "$receipt"
+            '{main:$main,producers_sha:$producers,families:$families[0],pcxt_com:$com,run_url:$url,fes_run_url:$fes_run,distribution:$distribution}' > "$receipt"
           rebuild=()
           for cell in $REBUILD; do
             [[ "$cell" =~ ^de(10|25)-nano/fes\.[a-z0-9-]+$ ]] || { echo "invalid rebuild cell: $cell" >&2; exit 1; }
