@@ -2,6 +2,7 @@
 HANG=n: the n-th load in pieces that comes late hangs (0: none). REVIVE=0: only the power switch helps. GONE=1: the kit is off the network after the hang. REFUSE=n: the host refuses the start after n loads.
 NOGAME=1: the game is not there. SILENT=5,9: at these starts the FPGA takes the core, but the core stays silent, and the Menu is loaded again.
 For clock_proof.py: SLOW=n: the n-th start runs at half speed. STILL=n: it never gets past a picture that isn't the cartridge's. Every package but "old" reports its clocks. What its host keeps is in fakestore.py.
+GUN=stays: switching its USB port off does nothing. GUN=late: it comes back only when the port is switched on for the second time. GUN=lost: it never comes back. GUN=other: another device is in its place.
 For kernel_proof.py (JOB=kernel) it starts through fakeboot.py. NOTREADY=1: its software does not come up on the new kernel. PIECES=n: the new kernel sends a core in n pieces. SAME=1: the software takes a kernel that its record does not name. ODD=1: the new kernel complains about something, ODD=mild: about something harmless. UPDATE=x: an OS image waits for the next start."""
 import hashlib, http.server, json, os, pathlib, random, shutil, struct, subprocess, sys, threading, time, uuid, zlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
@@ -37,7 +38,16 @@ def start(kernel="old"):
     for f, t in {"sys/kernel/notes": NOTES[kernel], "usr/share/fes/kernel-modules.json": pathlib.Path("/tmp/fk/record-old.json").read_text(), "proc/cmdline": "console=ttyS0,115200 root=/dev/mmcblk0p2 rw rootwait\n", "dmesg": f"[    1.000000] Booting Linux\n{complaints}", "kmsg": ""}.items(): (R / f).write_text(t)
     for f, t in {"proc/sys/kernel/random/boot_id": K["boot"] + "\n", "proc/version": "Linux version 6.12.11-fes-de25-owner (FES@de25-owner)\n", "proc/modules": "", "proc/uptime": "100.00 50.00\n", "proc/sys/kernel/printk": "7 4 1 7\n", "proc/mounts": "/dev/root / ext4 rw 0 0\n", "sys/class/fpga_manager/fpga0/name": "Stratix10 SOC FPGA Manager\n",
                  "sys/class/fpga_manager/fpga0/state": "operating\n", "sys/class/net/eth0/address": "02:69:84:5a:00:43\n", "run/fogcast/software/supervisor.log": "log\n", "run/mister-runtime.events.json": "{}\n", "media/fat/fogcast/agent.toml": 'token = "x"\n'}.items(): (R / f).write_text(t)
-    (R / "run/fes-de25-firmware/fes-runtime-core.rbf").write_bytes(b"M" * 1294336); software()
+    (R / "run/fes-de25-firmware/fes-runtime-core.rbf").write_bytes(b"M" * 1294336); plugs(all=True); software()
+def plugs(all=False):
+    """The kit's USB devices: a hub with a stick, and behind port 1 of the hub the light gun, a hub of its own with two devices."""
+    D = R / "sys/bus/usb/devices"; off = D / "1-1:1.0/1-1-port1/disable"; how = os.environ.get("GUN", "")
+    if all: shutil.rmtree(D, ignore_errors=True); off.parent.mkdir(parents=True); off.write_text("0\n"); K["on again"] = 0
+    gone = off.read_text().strip() == "1"; K["on again"] += not gone and not all
+    for place, what in {"usb1": "1d6b:0002", "1-1": "05e3:0610", "1-1.4": "0bda:a728", "1-1.1": "0424:2512", "1-1.1.1": "16d0:1097", "1-1.1.2": "046d:c31c" if how == "other" else "16c0:0f39"}.items():
+        if gone and place.startswith("1-1.1") and how != "stays": shutil.rmtree(D / place, ignore_errors=True)
+        elif not gone and (all or not (how == "lost" or how == "late" and K["on again"] < 2)):
+            (D / place).mkdir(exist_ok=True); (D / place / "idVendor").write_text(what[:4] + "\n"); (D / place / "idProduct").write_text(what[5:] + "\n")
 def value(n): return int((P / n).read_text())
 def load(size):
     """One FPGA load as fes_feed notes it; False if the controller hangs."""
@@ -101,6 +111,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if K["hung"] and REVIVE: K["hung"] = False
             ok = load(1294336); s.out(200 if ok else 500, {})
         elif p == "/fake/software": time.sleep(1); software(); s.out(200, {})
+        elif p == "/fake/port": plugs(); s.out(200, {})
         elif p == "/fake/reboot":
             s.out(200, {}); K["on"] = False
             if KERNEL: fakeboot.boot("Warm", lambda new: start("new" if new else "old"))

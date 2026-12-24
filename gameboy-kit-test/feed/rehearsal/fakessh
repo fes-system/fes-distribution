@@ -3,8 +3,8 @@
 R=/tmp/fk/root; shift; [ "$1" = -i ] && { shift; IN=1; }
 [ -e $R/off ] && exit 255
 places='s#exec cat /dev/kmsg#exec tail -n +1 -f /tmp/fk/root/kmsg#g; s#> /dev/kmsg#>> /tmp/fk/root/kmsg#g; s#/etc/init.d/S40fes-kit-software#/tmp/fk/bin/software#g; s#/usr/sbin/fes-kit-software status#cat /tmp/fk/root/software.json#g; s#127.0.0.1:\(8787\|8182\)#127.0.0.1:28787#g
-s#\(^\|[^A-Za-z0-9_/]\)/\(tmp/feed\|sys/module\|sys/class\|sys/kernel/notes\|proc/\(version\|uptime\|sys\|modules\|mounts\|cmdline\)\|run/\(fes\|fogcast\|mister\)\|usr/share/fes\|media/fat\)#\1/tmp/fk/root/\2#g'
+s#\(^\|[^A-Za-z0-9_/]\)/\(tmp/feed\|sys/module\|sys/class\|sys/bus\|sys/kernel/notes\|proc/\(version\|uptime\|sys\|modules\|mounts\|cmdline\)\|run/\(fes\|fogcast\|mister\)\|usr/share/fes\|media/fat\)#\1/tmp/fk/root/\2#g'
 cmd=$(sed "$places" <<< "$1"); export PATH=/tmp/fk/bin:$PATH
 if [ -n "$IN" ]; then bash -c "$cmd"; rc=$?; [ -e $R/tmp/feed/pairs.sh ] && sed -i "s#/tmp/fk/root##g; $places" $R/tmp/feed/pairs.sh; else bash -c "$cmd" < /dev/null; rc=$?; fi
-case "$1" in *"/ask") [[ "$1" == echo* ]] && curl -sf -X POST http://127.0.0.1:28787/fake/ask > /dev/null;; *"/load") curl -sf -X POST http://127.0.0.1:28787/fake/load > /dev/null || rc=1;; esac
+case "$1" in *"/ask") [[ "$1" == echo* ]] && curl -sf -X POST http://127.0.0.1:28787/fake/ask > /dev/null;; *"/load") curl -sf -X POST http://127.0.0.1:28787/fake/load > /dev/null || rc=1;; *"/disable") curl -sf -X POST http://127.0.0.1:28787/fake/port > /dev/null;; esac
 exit $rc

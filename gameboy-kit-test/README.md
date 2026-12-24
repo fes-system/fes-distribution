@@ -160,9 +160,13 @@ may be touched.
 starts them in turns, each start with two pictures and its speed. It brings the packages and a game of its own, "FES Clock Test",
 and takes both out again with the game's save. A start runs, stays silent, stands still (the core runs but shows no cartridge) or
 is odd, `starts.csv` has them all, and with `--must a` every start of `a` has to run. `feed/pll_words.py` puts what a reporting
-core says about its clocks into words. `JOB=clock` rehearses the job with the packages `old`, `a` and `b`. `MUST=a` with
-`SILENT=3`, `STILL=3` or `SLOW=3` on a start of `a` must end as FAIL. With `KEEPS=1` a package can't be taken out again, which must
-end as an error, and after `STOP=20` everything must be off the kit all the same.
+core says about its clocks into words. In a round called `old/off` the USB device of `--unplug 1-1.1=16c0:0f39` is cut off: the
+kernel switches the hub's port for it off and on again, which is how we ask whether J8G's light gun has to do with silent cores.
+`JOB=clock` rehearses the job with the packages `old`, `a` and `b`. `MUST=a` with `SILENT=3`, `STILL=3` or `SLOW=3` on a start of
+`a` must end as FAIL. With `KEEPS=1` a package can't be taken out again, which must end as an error, and after `STOP=20` everything
+must be off the kit all the same. With `UNPLUG=1-1.1=16c0:0f39` and rounds such as `old 1, old/off 9, a 1` the gun must be back at
+the end, also after `STOP=31` in the middle of the second round and with `GUN=late`. With `GUN=stays` that round is left out, with
+`GUN=lost` the job must end as an error, and with `GUN=other` it must not begin.
 
 `feed/leftovers.py` takes away what a job left on J8G when the kit hung in the middle of it: our two entries with their saves, the
 core's package, and what else is there of ours. Each must be what that job made of it, or nothing is deleted, and everything else

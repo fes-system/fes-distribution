@@ -12,6 +12,10 @@ its own, whose entry goes from package to package. Only the cartridge's file, 12
 the kit's own clean-up. Rounds take turns, so that all packages see the same kit. Meanwhile fes_feed hands every core over whole,
 because the kernel's own way can hang the FPGA (fes issue 96).
 
+A round called NAME/off runs with a USB device cut off: --unplug 1-1.1=16c0:0f39 names the place of that device, and something that
+must be in it. The kernel then switches off the hub's port for it, which is like pulling the plug, and on again after the round.
+Whether that also takes its 5 V away is up to the hub.
+
 With --plain in place of --module and --sha256 it is an ordinary kit test: the kernel hands the cores over in its own way, and any
 DE25 kit will do, so the queue needs no --kit. With the kernel before fes PR 1070 every load can then hang that kit, about 1 in 1,000.
 
@@ -31,6 +35,7 @@ import json
 import pathlib
 import re
 import sys
+import time
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
@@ -47,10 +52,30 @@ TITLE, CART = "FES Clock Test", mkcart.make(1, 8, 16, 4, "FES GBC TEST")[0]
 CART_ID = hashlib.sha256(CART).hexdigest()
 
 
+def plugged():
+    """The USB device that --unplug names, and those behind it: the place of each, and what it is."""
+    found = job.kit("cd /sys/bus/usb/devices; for d in *; do [ ! -e $d/idVendor ] || echo $d $(cat $d/idVendor):$(cat $d/idProduct); done")
+    return {place: what for place, what in map(str.split, found.splitlines()) if ARGS.unplug and f"{place}.".startswith(f"{ARGS.unplug[0]}.")}
+
+
+def plug(on):
+    """Switches the port of that USB device on or off, and waits until the kit sees all of it, or nothing. True if it worked."""
+    hub, _, port = ARGS.unplug[0].rpartition(".")
+    job.kit(f"echo {0 if on else 1} > /sys/bus/usb/devices/{hub}:1.0/{hub}-port{port}/disable")
+    end = time.time() + 30
+    while (now := plugged()) != (BEFORE["usb"] if on else {}):
+        if time.time() > end:
+            raise RuntimeError(f"30 s after its USB port was switched {'on' if on else 'off'}, the kit has {now}")
+        time.sleep(1)
+    time.sleep(5)  # for its own start
+    job.say(f"the USB port of {ARGS.unplug[0]} is {'on, and the kit has ' + json.dumps(now) if on else 'off'}")
+    return True
+
+
 def on_kit():
-    """What there is of the kinds of things that this job brings."""
+    """What there is of the kinds of things that this job brings, and what it switches."""
     target = job.own("target/core-packages")
-    return {"entries": sorted(x["game_id"] for x in job.own("library/core-entries")["entries"]), "packages": sorted(x["package_id"] for x in target["packages"]),
+    return {"usb": plugged(), "entries": sorted(x["game_id"] for x in job.own("library/core-entries")["entries"]), "packages": sorted(x["package_id"] for x in target["packages"]),
             "selections": target["selections"], "saves": sorted(job.kit(f"ls -A {leftovers.SAVES} 2>/dev/null || true").split())}
 
 
@@ -60,6 +85,8 @@ def check():
     job.note("kit-before.json", json.dumps(BEFORE, indent=1))
     if there := set(PACKAGES.values()) & set(BEFORE["packages"]):
         raise job.Preflight(f"on the kit already: {sorted(there)}")
+    if ARGS.unplug and ARGS.unplug[1] not in BEFORE["usb"].values():
+        raise job.Preflight(f"no {ARGS.unplug[1]} at the USB place {ARGS.unplug[0]}: {BEFORE['usb']}")
 
 
 def bring():
@@ -72,27 +99,34 @@ def bring():
     job.kit("cat > /tmp/feed/cart", data=CART)
     if (got := job.own("core-media", file="/tmp/feed/cart")["media_id"]) != CART_ID:
         raise RuntimeError(f"the kit calls the cartridge {got}")
-    entry = job.own("library/core-entries", "POST", {"title": TITLE, "package_id": PACKAGES[ROUNDS[0][0]], "media": [{"unit": 0, "role": "blob", "media_id": CART_ID, "name": TITLE + ".gbc"}]})
+    entry = job.own("library/core-entries", "POST", {"title": TITLE, "package_id": package(ROUNDS[0][0]), "media": [{"unit": 0, "role": "blob", "media_id": CART_ID, "name": TITLE + ".gbc"}]})
     job.say(f"the kit has the game {entry['game_id']}")
     return entry["game_id"]
 
 
-def move(game, package):
+def package(name):
+    """The package of a round, whether something is cut off in it or not."""
+    return PACKAGES[name.removesuffix("/off")]
+
+
+def move(game, wanted):
     """The game's entry starts this package from now on."""
     now = job.own(f"library/core-entries/{game}")["package_id"]
-    if now != package:
-        job.own(f"library/core-entries/{game}", "PUT", {"package_id": package, "expected_package_id": now})
+    if now != wanted:
+        job.own(f"library/core-entries/{game}", "PUT", {"package_id": wanted, "expected_package_id": now})
 
 
 def put_back():
-    """Takes away the game with its save, and the packages."""
+    """Takes away the game with its save, and the packages. The USB device is back as a rule, but if not, this is the last try."""
     for entry in job.own("library/core-entries")["entries"]:
         if entry["package_id"] in PACKAGES.values():
             job.own(f"library/core-entries/{entry['game_id']}", "DELETE")
             save = f"{leftovers.SAVES}/{leftovers.save(entry['game_id'], CART_ID)}"
             job.kit(f"[ ! -d {save} ] || {{ rm -f {save}/record.bin && rmdir {save} && sync; }}")
-    for package in set(PACKAGES.values()) & set(on_kit()["packages"]):
-        job.own(f"target/core-packages/{package}", "DELETE")
+    for ours in set(PACKAGES.values()) & set(on_kit()["packages"]):
+        job.own(f"target/core-packages/{ours}", "DELETE")
+    if plugged() != BEFORE["usb"]:
+        plug(on=True)
     now = on_kit()
     if now != BEFORE:
         raise RuntimeError(f"before {json.dumps(BEFORE)}, now {json.dumps(now)}")
@@ -118,7 +152,7 @@ def pictures(folder, start, package, times):
 def look(phase, name, package):
     """Every start of a round in STARTS: how it went, how long the kit took to answer, and what the core said about its clocks."""
     files = re.split(MARK, job.kit("cd /tmp/feed/look && for f in *; do printf '\\n=== %s ===\\n' $f; cat $f; done", binary=True, timeout=180))[1:]
-    folder = OUT / "looks" / phase.replace(" ", "-")
+    folder = OUT / "looks" / re.sub("[ /]", "-", phase)
     folder.mkdir(parents=True)
     for file, data in zip(files[::2], files[1::2]):
         (folder / file.decode()).write_bytes(data)
@@ -154,6 +188,17 @@ def result():
         job.say(f"RESULT: {'PASS' if rows == ['runs'] * wanted else 'FAIL'}: {rows.count('runs')} of {wanted} starts of {ARGS.must} run")
 
 
+def one(n, name, starts, game):
+    """One round."""
+    move(game, package(name))
+    job.LOOKS.clear()
+    phase = f"{n} {name}"
+    try:
+        job.pairs(phase, starts, {} if ARGS.plain else {"whole": 1}, "look", game)
+    finally:
+        job.tried("the pictures", look, phase, name, package(name))
+
+
 def clock():
     try:
         if not ARGS.plain:
@@ -161,13 +206,16 @@ def clock():
             job.settings({"whole": 1})
         game = bring()
         for n, (name, starts) in enumerate(ROUNDS, 1):
-            move(game, PACKAGES[name])
-            job.LOOKS.clear()
-            phase = f"{n} {name}"
+            if not name.endswith("/off"):
+                one(n, name, starts, game)
+                continue
             try:
-                job.pairs(phase, starts, {} if ARGS.plain else {"whole": 1}, "look", game)
+                if job.tried("the USB port", plug, on=False):
+                    one(n, name, starts, game)
+                else:
+                    job.say(f"{n} {name}: left out")
             finally:
-                job.tried("the pictures", look, phase, name, PACKAGES[name])
+                job.tried("the USB port", plug, on=True)
     finally:
         result()
 
@@ -177,17 +225,27 @@ def named(text):
     return name, pathlib.Path(file)
 
 
+def device(text):
+    """A place behind a hub, like 1-1.1, and a USB ID."""
+    if not (found := re.fullmatch(r"(\d+-\d+(?:\.\d+)+)=([0-9a-f]{4}:[0-9a-f]{4})", text)):
+        raise ValueError(text)
+    return found.groups()
+
+
 if __name__ == "__main__":
     options = job.feeding(job.arguments(__doc__, game=False), always=False)
     options.add_argument("--plain", action="store_true", help="an ordinary kit test, without fes_feed, on any DE25 kit")
     options.add_argument("--package", type=named, action="append", required=True, help="NAME=FILE: a package, the file named after its ID; can come several times")
     options.add_argument("--rounds", required=True, help="which package is started how often, in this order: \"NAME 5, OTHER 15, ...\"")
+    options.add_argument("--unplug", type=device, metavar="PLACE=ID", help="the USB device that is cut off in the rounds called NAME/off")
     options.add_argument("--must", help="the package that must run in every start")
     ARGS = options.parse_args()
     PACKAGES, ROUNDS = {name: file.stem for name, file in ARGS.package}, [(x.split()[0], int(x.split()[1])) for x in ARGS.rounds.split(",")]
     OUT, BEFORE, STARTS = ARGS.run_dir.resolve(), {}, []
     if bool(ARGS.plain) == bool(ARGS.module) or bool(ARGS.module) != bool(ARGS.sha256):
         options.error("either --plain, or --module with --sha256")
-    if unknown := {*dict(ROUNDS), *filter(None, [ARGS.must])} - {*PACKAGES} or {str(x) for _, x in ARGS.package if not x.is_file()}:
+    if unknown := {*(x.removesuffix("/off") for x, _ in ROUNDS), *filter(None, [ARGS.must])} - {*PACKAGES} or {str(x) for _, x in ARGS.package if not x.is_file()}:
         options.error(f"no such package: {sorted(unknown)}")
+    if bool(ARGS.unplug) != any(x.endswith("/off") for x, _ in ROUNDS):
+        options.error("--unplug and a round called NAME/off belong together")
     job.run(ARGS, test=clock, check=check, undo=put_back)

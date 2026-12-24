@@ -29,7 +29,7 @@ ARGS=(--run-dir /tmp/fk/run --fes /tmp/fk/fes --game fpga-grey) MODULE=(--module
 case "$JOB" in
 leftovers) RUN=($H/../leftovers.py "${ARGS[@]}" ${LOOK:+--look});;
 kernel) RUN=($H/kernel.py "${ARGS[@]}" --kernel /tmp/fk/kernel --starts "${STARTS:-4}");;
-clock) [ -z "$PLAIN" ] || MODULE=(--plain); RUN=($H/../clock_proof.py --run-dir /tmp/fk/run --fes /tmp/fk/fes "${MODULE[@]}" ${LIMIT:+--silent-limit $LIMIT} --rounds "${ROUNDS:-old 2, a 3, b 2, a 1}" ${MUST:+--must $MUST})
+clock) [ -z "$PLAIN" ] || MODULE=(--plain); RUN=($H/../clock_proof.py --run-dir /tmp/fk/run --fes /tmp/fk/fes "${MODULE[@]}" ${LIMIT:+--silent-limit $LIMIT} ${UNPLUG:+--unplug $UNPLUG} --rounds "${ROUNDS:-old 2, a 3, b 2, a 1}" ${MUST:+--must $MUST})
 	for x in old a b; do RUN+=(--package $x=/tmp/fk/$(package $x).fcore); done;;
 *) RUN=($H/../feed_proof.py "${ARGS[@]}" "${MODULE[@]}"); [ -z "$ONLY" ] || RUN+=(--only "$ONLY");;
 esac
