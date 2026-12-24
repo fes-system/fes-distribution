@@ -527,8 +527,15 @@ def own_screen(undo):
     note("core screen", "Game Boy", None, "pictures own-systems and own-core-screen: it lists both folders' games")
 
 
+def own_setup_done():
+    """Stops a test that presses keys when the kit still shows the first-time setup: there the keys would choose cores to install, as they did on kit 461 on 24 December 2026."""
+    said = kit("cat /media/fat/fogcast/state/FogCast/tenfoot.json 2>/dev/null || true"); prefs = json.loads(said) if said.strip() else {}
+    rooms = [e.get("detail", {}).get("view", "") for e in own_events() if e.get("kind") == "ui.nav"]; page = rooms[-1] if rooms else ""
+    if prefs.get("setup_done") is not True or "setup-" in page: raise RuntimeError(f"not started, no key pressed: the first-time setup is open (setup_done {prefs.get('setup_done')}, step {prefs.get('setup_step')}, page {page or 'unknown'})")
+
+
 def gb2(test=own_screen):
-    undo = []
+    own_setup_done(); undo = []
     try: own_tidy(); test(undo)
     finally:
         # The session first (it was noted first, so it is put at the end of the list here), then the rest from the last step back.
