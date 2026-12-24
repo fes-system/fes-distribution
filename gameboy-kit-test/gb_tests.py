@@ -1,8 +1,15 @@
 """gb_tests.py: the Game Boy kit jobs. net.py runs this file in its own namespace, so host, kit, note, press, must, done, pace, recorder and the rest are the harness's.
 
-gb1: our two test cartridges (a .gb and a .gbc, started by title from the scanned library), the two acid2 pictures and a few real games, all over the network."""
+gb1: our two test cartridges (a .gb and a .gbc), the two acid2 pictures and a few real games, all over the network.
+gb2: fes PR 1013 on the kit itself. The kit's own host scans two small test cartridges, its own screen finds and starts them, and a keyboard and a pad made on the kit (kithand) do what a person would. It puts everything back."""
 import hashlib
 import math
+import os
+import queue
+import shlex
+import subprocess
+import threading
+import urllib.error
 
 sys.path.insert(0, str(K / "cart"))
 import read_cart  # noqa: E402
@@ -15,18 +22,22 @@ ACID = {"dmg-acid2": ("gb", "dmg-acid2", "dmg-acid2-dmg.png"), "cgb-acid2": ("gb
 
 
 def gb_find(want):
-    """Game IDs by slug from the scanned library; want is {slug: (system, title)}. Each must be there once, and Ready."""
-    host.opener.open(urllib.request.Request(API + "/api/v1/library/scan", data=b"", method="POST"), timeout=45).read(); time.sleep(1)
-    for _ in range(120):
-        if host.req("/api/v1/library/scan").get("running") is False: break
-        time.sleep(1)
+    """Game IDs by slug; want is {slug: (system, title)}. Each file in kt/games/<system> becomes a core entry that keeps its file name, because this host starts a scanned gb or gbc row only through an entry."""
     out = {}
-    for slug, (system, title) in want.items():
-        got = [x for x in host.req("/api/v1/games?q=" + urllib.parse.quote(title)).get("games", []) if x["system"] == system]
-        hit = [x for x in got if x["title"].lower() == title.lower()] or [x for x in got if x["title"].lower().startswith(title.lower())][:1]
-        note("library", slug, len(hit) == 1 and bool(hit[0].get("launchable")), json.dumps([[x["system"], x["title"], x.get("launchable"), x["id"][-12:]] for x in (hit or got)[:4]]))
-        out[slug] = hit[0]["id"] if len(hit) == 1 else None
-        if out[slug]: ids.add(out[slug])
+    for n, (slug, (system, title)) in enumerate(want.items()):
+        out[slug] = None
+        files = sorted((K / "games" / system).glob("*." + system))
+        hit = [f for f in files if f.stem.lower() == title.lower()] or [f for f in files if f.stem.lower().startswith(title.lower())]
+        if len(hit) != 1:
+            note("library", slug, False, f"{len(hit)} files match {system} {title}"); continue
+        sha = hashlib.sha256(hit[0].read_bytes()).hexdigest()
+        rc, med, t1 = host.cli("core-media-install", str(hit[0])); mid = med.get("media_id", "")
+        if rc or mid != sha:
+            note("library", slug, False, f"{hit[0].name}: install rc {rc}, media {mid}, file sha256 {sha} {t1[:300]}"); continue
+        rc, e, t2 = host.cli("core-entry", f"gb{time.strftime('%H%M%S')}-{n} {title}", PKG.stem, "blob", f"{mid}={hit[0].name}")
+        gid = e.get("game_id") if rc == 0 else None
+        if gid: out[slug] = gid; ids.add(gid)
+        note("library", slug, bool(gid), f"{hit[0].name}: media = file sha256 {sha}, entry {gid}" if gid else f"{hit[0].name}: entry rc {rc} {t2[:300]}")
     return out
 
 
@@ -148,7 +159,7 @@ def gb_facts():
     for name, cmd in {"processes": "ps -o pid,args 2>/dev/null || ps", "host-files": f"ls -la {root} {root}/* 2>&1 | head -150", "host-config": f"grep -v -i 'token\\|secret\\|password\\|pin' {root}/fogcast-host/config.toml",
                       "launcher": "for p in $(pidof fogcast-tenfoot fogcast-kit); do tr '\\0' ' ' < /proc/$p/cmdline; echo; tr '\\0' '\\n' < /proc/$p/environ | grep -v -i 'token\\|secret'; ls -l /proc/$p/cwd /proc/$p/exe; done",
                       "prefs": "find / -xdev \\( -name tenfoot.json -o -name core-info \\) 2>/dev/null; find /run /media /root /home -name tenfoot.json -o -name core-info 2>/dev/null", "input": "cat /proc/bus/input/devices; ls -la /dev/uinput /dev/input",
-                      "host-api": "for u in session library/scan 'games?limit=3' kit/local-cores settings; do echo \"== $u\"; curl -s -m 10 http://127.0.0.1:8787/api/v1/$u | sed 's/\\(token[a-z_]*\": *\"\\)[^\"]*/\\1-/gI' | head -c 4000; echo; done", "space": f"df -h {root} /tmp"}.items():
+                      "host-api": "for u in session library/scan 'games?limit=3' kit/local-cores library/settings; do echo \"== $u\"; curl -s -m 10 http://127.0.0.1:8787/api/v1/$u | sed 's/\\(token[a-z_]*\": *\"\\)[^\"]*/\\1-/gI' | head -c 4000; echo; done", "space": f"df -h {root} /tmp"}.items():
         try: (OUT / f"kit-{name}.txt").write_text(kit(cmd, timeout=60))
         except Exception as e: note("facts", name, None, repr(e)[:150])  # noqa: BLE001
     try: gb_frame("kit-home", "display")
@@ -167,3 +178,171 @@ def gb1():
     for slug in games:
         if found[slug]: guard("game", slug, gb_game, slug, found[slug])
     time.sleep(5); s = shot("home"); note("home", "Home after the last Stop", bool(s) and s["colours"] > 2, json.dumps(s))
+
+
+OWN = "http://127.0.0.1:8787/api/v1/"  # the kit's own host
+KGAMES = "/run/fogcast/fesdata3/gb2-test-games"
+KCARTS = {"grey": ("gb", "FES Grey Test", {"model": "01", "speed": "FF", "vram": "N/A", "hbl": "N/A", "banks": "0008"}),
+          "colour": ("gbc", "FES Colour Test", {"model": "11", "speed": "FE", "vram": "OK", "hbl": "OK", "banks": "0008"})}
+# What the catalog will say about this core. Without it the launcher takes the core for one nobody described and pairs no cartridge with it.
+RECORD = {"source_id": "official", "core": {"core_id": "mister.gameboy", "system": "gb", "family_id": "gb", "label": "Game Boy", "description": "Game Boy, Game Boy Color and MegaDuck", "core_class": "handheld", "origin": "mister-port",
+          "standing": "experimental", "release_scope": "v2", "version": "1", "license": "GPL-3.0-only", "media_profile": {"extensions": [".gbc", ".gb", ".bin"], "requires_media": True, "supports_saves": True}, "presentation": {"family_label": "Game Boy"}}}
+
+
+def own(path, body=None, method=None):
+    """One call to the kit's own host. A refusal comes back as {"error": status, "body": text}."""
+    head = "-H 'Content-Type: application/json' --data-binary @- " if body is not None else ""
+    cmd = f"curl -sS -m 100 -w '\\n%{{http_code}}' -X {method or ('GET' if body is None else 'POST')} {head}{shlex.quote(OWN + path)}"
+    text, code = kit(cmd, data=json.dumps(body).encode() if body is not None else None, timeout=120).rsplit("\n", 1)
+    return (json.loads(text) if text.strip() else {}) if code.startswith("2") else {"error": int(code), "body": text[:500]}
+
+
+def pc(path, body=None, method="GET"):
+    """The same for the harness's PC host, which holds the package."""
+    q = urllib.request.Request(API + path, data=json.dumps(body).encode() if body is not None else None, headers={"Content-Type": "application/json"}, method=method)
+    try:
+        with host.opener.open(q, timeout=180) as r: return json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e: return {"error": e.code, "body": e.read().decode(errors="replace")[:500]}
+
+
+class Hands:
+    """The keyboard and the pad on the kit. They are there as long as this connection is."""
+    def __init__(self):
+        kit("cat > /tmp/kithand && chmod 700 /tmp/kithand", data=(K / "cart" / "kithand").read_bytes(), timeout=120)
+        self.p = subprocess.Popen(["/home/deano/lander-hilq/kits/kssh", os.environ["C_KIT"], "-i", "exec /tmp/kithand 2>&1"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.q = queue.Queue(); threading.Thread(target=lambda: [self.q.put(x.strip()) for x in self.p.stdout], daemon=True).start()
+        got = self.q.get(timeout=40)
+        if got != "ready": raise RuntimeError(f"kithand: {got}")
+
+    def __call__(self, *lines, gap=0.0):
+        for line in lines:
+            LAST[0] = time.time(); self.p.stdin.write(line + "\n"); self.p.stdin.flush(); got = self.q.get(timeout=60)
+            if got != "ok": raise RuntimeError(f"{line}: {got}")
+            time.sleep(gap)
+
+    def close(self):
+        try: self.p.stdin.close(); self.p.wait(20)
+        finally: self.p.kill()
+
+
+def own_idle(seconds):
+    """Waits until the kit's own host has no game; what it says in the end."""
+    end = time.time() + seconds
+    while True:
+        s = own("session").get("state", "?")
+        if s == "idle" or time.time() > end: return s
+        time.sleep(1)
+
+
+def own_setup(undo, was):
+    """The core, its catalog entry, the two folders and the hands. Each step first says how it is undone. Returns the hands and the two games' IDs."""
+    pid = PKG.stem; had = {p["package_id"] for p in was["packages"]["packages"]}; sel = {s["core_id"]: s["package_id"] for s in was["packages"]["selections"]}.get(ME)
+
+    def package():
+        r = [pc(f"/api/v1/target/core-selections/{ME}", {"package_id": sel}, "PUT") if sel else pc(f"/api/v1/target/core-selections/{ME}", {"expected_package_id": pid}, "DELETE")]
+        if pid not in had: r.append(pc(f"/api/v1/target/core-packages/{pid}", None, "DELETE"))
+        now = pc("/api/v1/target/core-packages"); note("undo", "package", now.get("selections") == was["packages"]["selections"] and {p["package_id"] for p in now["packages"]} == had, json.dumps(r)[:500])
+    conf = kit("p=$(pidof fogcast-tenfoot); tr '\\0' '\\n' < /proc/${p%% *}/environ | sed -n 's/^XDG_CONFIG_HOME=//p'").strip() or "/media/fat/fogcast/state"
+    info = f"{conf}/FogCast/core-info/{ME}.json"; old = kit(f"cat {info} 2>/dev/null || true", binary=True)
+    undo.append(("catalog entry", lambda: kit(f"cat > {info}", data=old) if old else kit(f"rm -f {info}; rmdir $(dirname {info}) 2>/dev/null || true")))
+    # First the entry, then the core: the launcher remembers a core that had none.
+    kit(f"mkdir -p $(dirname {info}) && cat > {info}", data=json.dumps(RECORD).encode())
+    undo.append(("package", package)); r = pc(f"/api/v1/target/core-selections/{ME}", {"package_id": pid}, "PUT"); note("kit", "core installed and selected", r.get("package_id") == pid, json.dumps(r)[:500])
+    cores = [c for c in own("kit/local-cores").get("cores", []) if c["core_id"] == ME]; note("kit", "core in the kit host's own list", len(cores) == 1 and cores[0].get("cartridge") is True, json.dumps(cores))
+
+    def libraries():
+        r = own("library/settings", {"libraries": [{k: x[k] for k in ("id", "system", "root")} for x in was["libraries"]], "expected_libraries_revision": own("library/settings")["libraries_revision"]}, "PATCH")
+        now = own("library/settings").get("libraries"); note("undo", "libraries", now == was["libraries"], json.dumps([r.get("error"), r.get("body"), now])[:500])
+    import mkcart
+    undo.append(("games", lambda: kit(f"rm -rf {KGAMES}")))
+    for system, title, _ in KCARTS.values():
+        rom = mkcart.make(1, 8, 16, 4, "FES GBC TEST") if system == "gbc" else mkcart.make(0, 8, 4, 3, "FES GB TEST")
+        kit(f"mkdir -p {KGAMES}/{system} && cat > '{KGAMES}/{system}/{title}.{system}'", data=rom[0])
+    undo.append(("libraries", libraries))
+    for system, _, _ in KCARTS.values():
+        r = own("library/settings", {"add_library": {"system": system, "root": f"{KGAMES}/{system}"}}, "PATCH")
+        if "error" in r: raise RuntimeError(f"folder for {system}: {r}")
+    for _ in range(60):
+        time.sleep(1); scan = own("library/scan")
+        if scan.get("running") is False: break
+    games = {}
+    for slug, (system, title, _) in KCARTS.items():
+        got = own("games?limit=10&availability=all&q=" + urllib.parse.quote(title)).get("games", []); note("library", slug, len(got) == 1 and (got[0]["system"], got[0]["title"]) == (system, title), json.dumps(got)[:700]); games[slug] = got[0]["id"]
+    LAST[0] = time.time()
+    try: note("kit", "launcher restarted", True, kit(f"fes-kit-software restart-service fogcast-tenfoot --request-id {os.urandom(32).hex()}", timeout=240)[-400:])
+    except Exception as e: note("kit", "launcher restarted", None, f"it goes on without: {e!r}"[:400])  # noqa: BLE001
+    LAST[0] = time.time(); undo.append(("hands' program", lambda: kit("rm -f /tmp/kithand"))); hands = Hands(); undo.append(("hands", hands.close)); time.sleep(3); shot("own-home")
+    return hands, games
+
+
+def own_play(hands, undo, label, slug, gid):
+    """Finds the title with Home's search, starts it with Enter and waits for the cartridge's verdict. Returns the log offset and the screen."""
+    _, title, want = KCARTS[slug]; at = logsize(); hands("key esc", "key esc", "key tab", gap=1); hands(*["key backspace 30"] * 24); hands("type " + title.lower()); time.sleep(3); hands("key enter"); time.sleep(4); shot(label + "-shelf"); r = None
+    for _ in range(3):  # a second Enter is for a title that shows its page first
+        hands("key enter"); end = time.time() + 25
+        while time.time() < end and not (r and r["model"]):
+            time.sleep(1)
+            try: r = gb_read(label)
+            except Exception: r = None  # noqa: BLE001
+        if r and r["model"]: break
+        shot(label + "-no-start")
+    else: raise RuntimeError(f"{label}: no picture from the cartridge; session {own('session')}"[:600])
+    LAST[0] = time.time(); r = gb_settle(label, 30); note("start", label, r["ok"] and all(r[k] == v for k, v in want.items()), json.dumps(r))
+    entry = own("library/local-core-entry", {"package_id": PKG.stem, "game_id": gid}); e = entry.get("game_id"); names = [m.get("name") for m in entry.get("media", [])]
+    note("start", label + " file name", names == [f"{title}.{KCARTS[slug][0]}"], json.dumps(entry)[:600])
+    if e and e not in ids:
+        ids.add(e); undo.append(("entry " + slug, lambda: note("undo", "entry " + slug, own(f"library/core-entries/{e}", None, "DELETE").get("game_id") == e, e)))
+    q = gb_read(label + "-display", "display"); note("display", label, q["ok"] and all(q[k] == v for k, v in want.items()), json.dumps({k: q[k] for k in ("size", "model", "result")}))
+    return at, r
+
+
+def own_pads(hands, slug):
+    """The pad's buttons one by one, as the cartridge sees them. Select alone is the launcher's, so it is only looked at."""
+    seen, wrong = 0, []
+    for name, bit in (("right", 1), ("left", 2), ("up", 4), ("down", 8), ("a", 16), ("b", 32), ("start", 128)):
+        hands("down " + name); time.sleep(0.4); held = gb_read(f"{slug}-pad-{name}"); hands("up " + name); time.sleep(0.4); free = gb_read(f"{slug}-pad-off"); seen |= bit
+        if (held["pads"], free["pads"], free["seen"]) != (f"{bit:02X}", "00", f"{seen:02X}"): wrong.append([name, held["pads"], free["pads"], free["seen"]])
+    note("pads", slug, not wrong, "wrong: " + json.dumps(wrong) if wrong else "right, left, up, down, A, B and Start, each alone")
+
+
+def own_select(hands, slug):
+    """Where Select goes during play, and that the game gets the pad back afterwards."""
+    hands("tap select 150"); time.sleep(3); shot(slug + "-select"); s = gb_read(slug + "-select-raw"); shown = gb_read(slug + "-select-display", "display")["model"]
+    for _ in range(3):
+        if gb_read(slug + "-select-back", "display")["model"]: break
+        hands("tap b 80"); time.sleep(2.5)
+    hands("down a"); time.sleep(0.4); held = gb_read(slug + "-select-a"); hands("up a")
+    note("pads", slug + " Select alone", None, json.dumps({"reached the game": bool(int(s["seen"] or "0", 16) & 0x40), "game still on screen": bool(shown), "A afterwards": held["pads"]}))
+
+
+def own_stop(hands, label, at):
+    """Select and Start held together end the game, and Home comes back."""
+    hands("down select", "down start"); time.sleep(1.5); hands("up start", "up select"); s = own_idle(40); note("stop", label, s == "idle", f"Select and Start held: session {s}")
+    if s != "idle": own("session/stop", {}); own_idle(40)
+    LAST[0] = time.time(); f = faults(at); note("log", label, not f, " | ".join(f)[:900] or "no fault lines"); time.sleep(5); shot(label + "-after")
+
+
+def own_screen(undo):
+    was = {"packages": pc("/api/v1/target/core-packages"), "cores": own("kit/local-cores"), "session": own("session"), "storage": own("library/storage"), "entries": own("library/core-entries")} | {k: v for k, v in own("library/settings").items() if k in ("libraries", "error", "body")}
+    (OUT / "kit-before.json").write_text(json.dumps(was, indent=1)); bad = {k: v for k, v in was.items() if isinstance(v, dict) and "error" in v}
+    if bad or "libraries" not in was: note("kit", "state before", False, json.dumps(bad or was)[:900]); return
+    undo.append(("session", lambda: note("undo", "session", own_idle(5) == "idle" or (own("session/stop", {}), own_idle(60))[1] == "idle", "the kit's own host has no game")))
+    hands, games = own_setup(undo, was)
+    for slug in KCARTS:
+        at, a = own_play(hands, undo, slug, slug, games[slug]); guard("pads", slug, own_pads, hands, slug)
+        if slug == "colour": guard("pads", slug + " Select alone", own_select, hands, slug)
+        own_stop(hands, slug, at); at, b = own_play(hands, undo, slug + "-again", slug, games[slug])
+        note("save", slug, b["saved"] == "OK" and int(b["starts"], 16) == int(a["starts"], 16) + 1, json.dumps({"first start": [a["saved"], a["starts"]], "second start": [b["saved"], b["starts"]]})); own_stop(hands, slug + "-again", at)
+    hands("key esc", "key ]", "key left", "key left", "key down", "key down", "key right", gap=1); shot("own-systems"); hands("key enter"); time.sleep(4); shot("own-core-screen"); hands("key esc", "key [", gap=1.5)
+    note("core screen", "Game Boy", None, "pictures own-systems and own-core-screen: it lists both folders' games")
+
+
+def gb2():
+    undo = []
+    try: own_screen(undo)
+    finally:
+        # The session first (it was noted first, so it is put at the end of the list here), then the rest from the last step back.
+        for label, step in undo[:1] + undo[:0:-1]:
+            LAST[0] = time.time(); guard("undo", label, step)
+        guard("undo", "what stays", lambda: note("undo", "what stays", None, json.dumps({"storage": own("library/storage"), "entries": own("library/core-entries"), "cores": [c["core_id"] for c in own("kit/local-cores").get("cores", [])]})[:900]))
+    time.sleep(5); s = shot("home"); note("home", "Home at the end", bool(s) and s["colours"] > 2, json.dumps(s))

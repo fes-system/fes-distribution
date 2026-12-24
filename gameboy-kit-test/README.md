@@ -50,3 +50,19 @@ pictures (`dmg-acid2-dmg.png`, `cgb-acid2.png`).
 the scanned library, and checks the picture as captured and as shown, each button, fast forward, the palette setting, a minute
 of frame rate and sound (exact pitch per channel, no break), and the saved RAM on a second start. Then the two acid2 pictures
 pixel for pixel, half a minute each of the games in the job's `games.txt` (`system<tab>title` lines), and Home after the last Stop.
+
+`gb2()` is the test of fes PR 1013 on the kit itself. It needs the kit software of the PR's head and `cart/kithand`:
+
+```
+cd kithand && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=false -o <kt>/cart/kithand .
+```
+
+`kithand` makes a USB keyboard and a USB pad on the kit through `/dev/uinput` and does what its stdin says. With them `gb2()`
+does what a person would: it puts two small test cartridges in two new library folders of the kit's own host, types their
+titles into Home's search, starts each with Enter, checks what the cartridge says about the type it got (MODEL 01 for the
+`.gb`, 11 for the `.gbc`), presses each pad button, ends the game with Select and Start, and starts it again for the saved RAM.
+
+What it changes on the kit, and undoes even when it fails: the core package and its selection, the core's catalog entry
+(`core-info/mister.gameboy.json`), the two library folders, the core entries the launches make, its own games folder and
+`/tmp/kithand`. What stays: the two cartridges (128 KB each) as unused media in the kit host's library until its next
+clean-up, and the hidden rows that keep the names of the removed entries.

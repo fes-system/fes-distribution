@@ -1,0 +1,78 @@
+"""mock2.py: gb2() against the real kit host (fogcast-api -kit on :18787) and a pretend launcher, core and PC host."""
+import array, io, json, os, pathlib, re, subprocess, sys, time, traceback, urllib.error, urllib.parse, urllib.request, wave
+HERE = pathlib.Path(__file__).resolve().parent; sys.path.insert(0, str(HERE.parent)); G = pathlib.Path("/tmp/gb2"); os.environ["GB2"] = str(G); os.environ["C_KIT"] = "D25"
+SPEED = float(os.environ.get("SPEED", "5")); _t0 = time.time(); _time = time.time; _sleep = time.sleep; os.environ["SPEED"] = str(SPEED)
+class T:
+    def __getattr__(s, k): return getattr(sys.modules["time"], k)
+    def time(s): return _t0 + (_time() - _t0) * SPEED
+    def sleep(s, d): _sleep(d / SPEED)
+time = T()
+from mkcart import glyph
+K = pathlib.Path("/tmp/kt2"); subprocess.run(["rm", "-rf", str(K)]); DIR = "gb2"; OUT = K / "out"; OUT.mkdir(parents=True); (K / "cart").mkdir(); API = "http://pc"; DATA = "/data"; ME = "mister.gameboy"; KIT = "D25"; PKG = pathlib.Path("/x/" + "37" * 32 + ".fcore")
+for f in ("read_cart.py", "mkcart.py", "gbasm.py"): (K / "cart" / f).write_bytes((HERE.parent / f).read_bytes())
+(K / "cart" / "kithand").write_bytes(b"\x7fELF")
+UP, DOWN, LEFT, RIGHT, A, B, START, SELECT = range(100, 108); ids, LAST, rows = set(), [0], []
+S = G / "state.json"; S.write_text(json.dumps(dict(q="", typing=False, focus=None, game=None, starts={}, titles=dict(grey="fes grey test", colour="fes colour test"), bench=False, held=0, seen=0)))
+st = lambda: json.loads(S.read_text())
+def note(kind, label, ok, detail, **x):
+    rows.append((kind, label, ok)); print({None: "INFO", True: "PASS", False: "FAIL"}[None if ok is None else bool(ok)], f"{label} [{kind}] {detail}"[:330], flush=True); return ok
+def guard(kind, label, fn, *a):
+    try: return fn(*a)
+    except Exception as e: note(kind, label, False, f"{type(e).__name__}: {e}"); traceback.print_exc()
+def png(w, h, px, scale=False):
+    v = "scale=800:720:flags=bilinear,pad=1280:720:240:0:black" if scale else "null"
+    return subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-i", "/dev/stdin", "-vf", v, "-f", "image2pipe", "-c:v", "png", "-"], input=px, capture_output=True).stdout
+def screen(source):
+    d = st(); g = d["game"]
+    if not g or d["bench"] and source == "display": return png(1280, 720, bytes([20, 20, 40] * (1280 * 360) + [250, 220, 0] * (1280 * 360)))
+    c = g == "colour"; f = int((_time() - d["t"]) * SPEED * 59.7); rnd = f // 60; n = d["starts"][g]; L = [""] * 18
+    for r, t in {0: "FES GAME BOY TEST", 1: f"MODEL {'11' if c else '01'} SPEED {'FE' if c else 'FF'} V1", 3: "OAM DMA  OK", 4: "VRAM DMA " + ("OK" if c else "N/A"), 5: "HBL DMA  " + ("OK" if c else "N/A"), 7: "ROM BANKS 0008", 8: "READING   0004", 9: "BAD 0000 FIRST 0000", 10: f"ROUNDS    {rnd:04X}",
+                 12: "SAVED RAM " + ("OK" if n > 1 else "NEW"), 13: f"STARTS    {n:04X}", 15: f"PADS {d['held']:02X} SEEN {d['seen']:02X}", 16: f"FRAMES    {f & 65535:04X}", 17: "RESULT " + ("PASS" if rnd else "RUNNING")}.items(): L[r] = t
+    out = bytearray()
+    for y in range(144):
+        row = L[y // 8].ljust(20)
+        for x in range(160): out += b"\0\0\0" if glyph(row[x // 8])[y % 8] >> (7 - x % 8) & 1 else b"\xf8\xfc\xf8"
+    return png(160, 144, bytes(out), source == "display")
+kitpk = {"packages": [{"package_id": "aa" * 32, "descriptor": {}}], "selections": [{"core_id": "fes.sms", "package_id": "aa" * 32}]}
+class Host:
+    class opener:
+        @staticmethod
+        def open(r, timeout=0):
+            u = r if isinstance(r, str) else r.full_url; m = "GET" if isinstance(r, str) else r.get_method()
+            if "/frame" in u: return io.BytesIO(screen(re.search("source=(\\w+)", u)[1]))
+            if m == "GET" and u.endswith("/target/core-packages"): return io.BytesIO(json.dumps(kitpk).encode())
+            b = json.loads(r.data) if getattr(r, "data", None) else None; print("   pc", m, u, b)
+            if m == "PUT": kitpk["packages"].append({"package_id": b["package_id"], "descriptor": {}}); kitpk["selections"].append({"core_id": ME, "package_id": b["package_id"]}); return io.BytesIO(json.dumps({"core_id": ME, "package_id": b["package_id"]}).encode())
+            if m == "DELETE" and "core-selections" in u: kitpk["selections"] = [s for s in kitpk["selections"] if s["core_id"] != ME]; return io.BytesIO(b'{"core_id":"mister.gameboy"}')
+            if m == "DELETE": kitpk["packages"] = [p for p in kitpk["packages"] if p["package_id"] not in u]; return io.BytesIO(b"")
+            raise SystemExit("what is " + u)
+    def req(s, p, d=None, timeout=0): return {}
+host = Host(); made = {}
+def kit(cmd, data=None, timeout=60, binary=False):
+    print("   kit", cmd[:170], f"<{len(data)} bytes" if data and len(data) > 200 else data or "")
+    d = st(); m = re.search(r"-X (\w+) .*?api/v1/([^']*)", cmd); r = None
+    if m:
+        w, p = m.groups()
+        if p == "session": r = {"state": "active" if d["game"] else "idle"}
+        elif p == "session/stop": d["game"] = None; S.write_text(json.dumps(d)); r = {"state": "idle"}
+        elif p == "kit/local-cores": r = {"cores": [{"core_id": s["core_id"], "package_id": s["package_id"], "cartridge": True} for s in kitpk["selections"]]}
+        elif p == "library/local-core-entry":
+            b = json.loads(data); g = "grey" if b["game_id"].startswith("gb-") else "colour"; e = made.setdefault(g, "fpga-" + g); r = {"game_id": e, "media": [{"unit": 0, "role": "blob", "media_id": "bb", "name": {"grey": "FES Grey Test.gb", "colour": "FES Colour Test.gbc"}[g]}]}
+        elif p.startswith("library/core-entries/") and w == "DELETE": r = {"game_id": p.split("/")[-1]}
+        if r is not None: return json.dumps(r) + "\n200"
+    if cmd.startswith("fes-kit-software"): cmd = "/tmp/gb2/bin/" + cmd
+    cmd = cmd.replace("/run/fogcast/fesdata3", "/tmp/gb2/fes").replace("/media/fat/fogcast/state", "/tmp/gb2/state").replace("/tmp/kithand", "/tmp/gb2/kithand").replace("127.0.0.1:8787", "127.0.0.1:18787")
+    if data and b"/run/fogcast/fesdata3" in data: data = data.replace(b"/run/fogcast/fesdata3", b"/tmp/gb2/fes")
+    q = subprocess.run(["sh", "-c", cmd], input=data, capture_output=True, timeout=timeout)
+    if q.returncode: raise RuntimeError(f"kit command rc={q.returncode}: {q.stderr.decode()[:200]}")
+    return q.stdout if binary else q.stdout.decode(errors="replace")
+def shot(label, video=None): (OUT / f"{label}.png").write_bytes(screen("display")); return {"colours": 5}
+def logsize(): return 0
+def faults(at): return []
+def event(*a): raise SystemExit("event in gb2")
+exec(compile(pathlib.Path("/home/user/fes-distribution/gameboy-kit-test/gb_tests.py").read_text(), "gb_tests.py", "exec"), globals())
+if os.environ.get("BREAK"):  # an error in the middle: everything must still be undone
+    def own_pads(*a): raise KeyboardInterrupt("stopped by the watchdog")
+try: gb2()
+except BaseException as e: print("ended by", type(e).__name__, e)
+print("failures", [r for r in rows if r[2] is not None and not r[2]]); print("left in the folders", subprocess.run("find /tmp/gb2 -newer /tmp/gb2/bin/fes-kit-software | sort", shell=True, capture_output=True, text=True).stdout); print("packages", kitpk)
