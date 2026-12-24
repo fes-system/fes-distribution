@@ -1,9 +1,9 @@
 """fakekit.py: a pretend J8G for feed_proof.py: the kit's own host and agent on port 28787, and fes_feed's files under /tmp/fk/root.
 HANG=n: the n-th load in pieces that comes late hangs (0: none). REVIVE=0: only the power switch helps. GONE=1: the kit is off the network after the hang. REFUSE=n: the host refuses the start after n loads.
-NOGAME=1: the game is not there."""
+NOGAME=1: the game is not there. SILENT=5,9: at these starts the FPGA takes the core, but the core stays silent, and the Menu is loaded again."""
 import http.server, json, os, pathlib, random, shutil, subprocess, threading, time, uuid
 R = pathlib.Path("/tmp/fk/root"); P = R / "sys/module/fes_feed/parameters"; HANG = int(os.environ.get("HANG", "3")); REVIVE = os.environ.get("REVIVE", "1") == "1"; GONE = os.environ.get("GONE") == "1"
-K = {"state": "idle", "late": 0, "hung": False, "uncertain": False, "loads": 0, "on": True, "boot": str(uuid.uuid4())}
+K = {"state": "idle", "late": 0, "hung": False, "uncertain": False, "loads": 0, "starts": 0, "on": True, "boot": str(uuid.uuid4())}
 def start():
     shutil.rmtree(R / "tmp", ignore_errors=True); shutil.rmtree(R / "sys/module/fes_feed", ignore_errors=True)
     for d in ("tmp", "proc/sys/kernel/random", "sys/class/fpga_manager/fpga0", "run/fes-de25-firmware", "run/fogcast/software", "media/fat/fogcast"): (R / d).mkdir(parents=True, exist_ok=True)
@@ -32,6 +32,11 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_POST(s):
         s.rfile.read(int(s.headers.get("Content-Length", 0))); p = s.path; time.sleep(0.01)
         if p.endswith("/launch") and K["loads"] == int(os.environ.get("REFUSE", "-1")): s.out(409, {"error": {"code": "BUSY"}}); return
+        if p.endswith("/launch"): K["starts"] += 1
+        if p.endswith("/launch") and str(K["starts"]) in os.environ.get("SILENT", "").split(","):
+            load(2048000); time.sleep(0.3); load(1294336)
+            with open(R / "run/fogcast/software/supervisor.log", "a") as f: f.write("mister-runtime operation=load_core phase=failure system= core=mister.gameboy error=io_failed message=deadline exceeded: the core has not taken the last GPO word, GPO 0x00000000\n")
+            s.out(500, {"error": {"code": "MISTER_UNAVAILABLE", "message": "MiSTer is unavailable"}}); return
         if p.endswith("/launch"): ok = load(2048000); K["state"] = "active" if ok else "failed"; s.out(200 if ok else 502, {"state": K["state"]})
         elif p.endswith("/stop"): ok = load(1294336); K["state"] = "idle" if ok else "failed"; s.out(200 if ok else 502, {"state": K["state"]})
         elif p == "/fake/ask":

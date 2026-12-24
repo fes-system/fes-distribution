@@ -13,6 +13,9 @@ started and stopped again and again, which is two FPGA loads each time:
     b  the core whole, with CPU 0 busy for 30 of every 35 ms: 200 loads
     c  in pieces with the same busy CPU, then with pauses in chosen places, until one hangs or the list ends
 
+A start can also fail because the core's own clock stands still although the FPGA took the core. That is another fault: such
+starts are counted, and the test goes on.
+
 The first hang ends it. Then it reads what can be read (the kit's logs, the FPGA's state over JTAG without changing anything,
 the controller's answers to fes_feed's questions) and tries to load a core again. If that works it restarts the kit, else it
 waits until somebody switches the kit off and on. In the end the kit must be as it was, by its restore record.
@@ -56,7 +59,7 @@ PLAN = [
     ("c 64 KiB pieces, busy CPU", BUSY | {"piece_kib": 64}, 20),
 ]
 PLAIN = {"whole": 0, "piece_kib": 512, "after": 0, "pause_us": 0, "random_us": 0, "hog_us": 0, "rest_us": 5000}
-LOAD = re.compile(r"load (\d+): (\d+) bytes (whole|in pieces) result (-?\d+):(.*)")
+LOAD = re.compile(r"load (\d+): (\d+) bytes (whole|in pieces) result (-?\d+):((?: [a-z]\d+@\d+)*)")
 NATIVE = (r"printf 'boot_id='; cat /proc/sys/kernel/random/boot_id; printf '\nkernel='; uname -r; "
           r"printf '\nmac='; cat /sys/class/net/eth0/address; printf '\nmounts\n'; "
           r"""awk '$2=="/" || $2=="/media/fat" || $2=="/run/fogcast/fesdata3"' /proc/mounts""")
@@ -132,24 +135,29 @@ def pairs(phase, starts, wanted):
                 break
             with open(OUT / "lines.txt", "a") as f:
                 f.write(f"{phase}: {line}\n")
-            step = re.match(r"([\d.]+) (start|stop) (\d*) ?(.*)", line)
+            step = re.match(r"([\d.]+) (start|stop|silent) (\d*) ?(.*)", line)
             if not step:
                 raise Trouble(f"{phase}: {line[:300]}")
             up, what, code, rest = step.groups()
-            m = LOAD.search(rest)
+            loads = LOAD.findall(rest)
             with open(OUT / "loads.csv", "a", newline="") as f:
-                csv.writer(f).writerow([phase, json.dumps(wanted), up, what, code, *(m.groups() if m else ("", "", "", "", ""))])
-            if m and m[4] != "0" or code != "200":
+                csv.writer(f).writerows([phase, json.dumps(wanted), up, what, code, *x] for x in loads or [("", "", "", "", "")])
+            if any(x[3] != "0" for x in loads) or code != "200" and what != "silent":
                 raise Trouble(f"{phase}, load {good + 1}: {line[:1500]}")
-            good += 1
-            if m:
-                sizes[f"{m[2]} {m[3]}"] = sizes.get(f"{m[2]} {m[3]}", 0) + 1
+            good += 2 if what == "silent" else 1
+            if what == "silent":
+                SILENT[phase] = SILENT.get(phase, 0) + 1
+                say(f"{phase}: the core stayed silent after a good FPGA load: {line[:900]}")
+                if sum(SILENT.values()) > 60:
+                    raise Trouble("the core stayed silent more than 60 times")
+            for x in loads:
+                sizes[f"{x[1]} {x[2]}"] = sizes.get(f"{x[1]} {x[2]}", 0) + 1
     finally:
         p.kill()
         COUNT[phase] = good
     if good != 2 * starts:
         raise Trouble(f"{phase}: only {good} of {2 * starts} loads, and the kit's end of the connection closed")
-    say(f"{phase}: {good} loads, all good {json.dumps(sizes) if sizes else ''}")
+    say(f"{phase}: {good} loads, all good {json.dumps(sizes) if sizes else ''}; silent cores: {SILENT.get(phase, 0)} of {starts} starts")
 
 
 def record(name, cmd):
@@ -385,7 +393,7 @@ def main():
     except (Exception, Stopped) as e:  # noqa: BLE001
         hang = str(e) if stuck() else ""
         say(f"HANG: {hang}" if hang else f"STOPPED, but the FPGA is fine: {e!r}")
-    note("counts.json", json.dumps({"loads": COUNT, "hang": hang}, indent=1))
+    note("counts.json", json.dumps({"loads": COUNT, "silent": SILENT, "hang": hang}, indent=1))
     if hang:
         tried("read-out", readout)
         alive = tried("revive", revive)
@@ -410,8 +418,8 @@ def main():
         tidy()
     wait_ready()
     ok = verify(before, bool(hang))
-    note("verdict.json", json.dumps({"kit": KIT_ID, "serial": SERIAL, "claim_token": TOKEN, "restore_verified": ok, "loads": COUNT, "hang": hang}, indent=1))
-    say(f"DONE: {json.dumps(COUNT)}, hang: {hang[:200] or 'none'}")
+    note("verdict.json", json.dumps({"kit": KIT_ID, "serial": SERIAL, "claim_token": TOKEN, "restore_verified": ok, "loads": COUNT, "silent": SILENT, "hang": hang}, indent=1))
+    say(f"DONE: {json.dumps(COUNT)}, silent cores: {json.dumps(SILENT)}, hang: {hang[:200] or 'none'}")
     return 0 if ok else 1
 
 
@@ -431,7 +439,7 @@ if __name__ == "__main__":
     parser.add_argument("--jtag", action="store_true", help="read the state over the USB cable after a hang")
     ARGS = parser.parse_args()
     HERE, OUT, TOKEN = pathlib.Path(__file__).resolve().parent, ARGS.run_dir.resolve(), os.environ.get("DE25_CLAIM_TOKEN", "")
-    RECORD, COUNT, STREAMS = pathlib.Path(os.environ.get("DE25_RESTORE_BASELINE", "")), {}, []
+    RECORD, COUNT, SILENT, STREAMS = pathlib.Path(os.environ.get("DE25_RESTORE_BASELINE", "")), {}, {}, []
     (OUT / "out").mkdir(parents=True, exist_ok=False)
     signal.signal(signal.SIGTERM, stopped)
     state(mutated=False)
