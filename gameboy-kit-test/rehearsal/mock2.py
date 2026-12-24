@@ -10,7 +10,7 @@ time = T()
 from mkcart import glyph
 K = pathlib.Path("/tmp/kt2"); subprocess.run(["rm", "-rf", str(K)]); DIR = os.environ.get("JOB", "gb2"); OUT = K / "out"; OUT.mkdir(parents=True); (K / "cart").mkdir(); API = "http://pc"; DATA = "/data"; ME = "mister.gameboy"; KIT = "D25"; PKG = pathlib.Path("/x/" + "37" * 32 + ".fcore")
 for f in ("read_cart.py", "mkcart.py", "gbasm.py"): (K / "cart" / f).write_bytes((HERE.parent / f).read_bytes())
-(K / "cart" / "kithand").write_bytes(b"\x7fELF"); (K / "cart" / "fes_feed.ko").write_bytes(b"\x7fELF")
+(K / "cart" / "kithand").write_bytes(b"\x7fELF")
 UP, DOWN, LEFT, RIGHT, A, B, START, SELECT = range(100, 108); ids, LAST, rows = set(), [0], []
 S = G / "state.json"; S.write_text(json.dumps(dict(q="", typing=False, focus=None, game=None, starts={}, titles=dict(grey="fes grey test", colour="fes colour test"), bench=False, held=0, seen=0)))
 st = lambda: json.loads(S.read_text())
@@ -69,12 +69,7 @@ def refused():
     lines = ['{"level":"INFO","msg":"request","method":"GET","path":"/v1/display/frame","status":422,"error_code":"UNSUPPORTED_OPERATION"}']
     lines += [f"tenfoot: menu present acknowledged seq={a} generation=4 displayed_sequence={b} path=present suppressed=2" for a, b in ((308, 55), (318, 62))]
     with open(LOG, "a") as f: f.writelines(x + "\n" for x in lines)
-def feed(cmd):
-    """Our driver in the pretend kernel."""
-    print("   kit", cmd)
-    return "Y\n" if cmd.startswith("cat /sys/module/fes_feed/parameters/whole") else "load 12: 2048000 bytes whole result 0: s1@300 a2@400 c1@500 a4@9000 e0@9500\nand it is out again\n" if "rmmod" in cmd else ""
 def kit(cmd, data=None, timeout=60, binary=False):
-    if "fes_feed" in cmd: return feed(cmd)
     print("   kit", cmd[:170], f"<{len(data)} bytes" if data and len(data) > 200 else data or "")
     d = st(); m = re.search(r"-X (\w+) .*?api/v1/([^']*)", cmd); r = None
     if m:

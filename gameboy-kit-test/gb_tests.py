@@ -4,7 +4,6 @@ gb1: our two test cartridges (a .gb and a .gbc), the two acid2 pictures and a fe
 gb2: from the kit itself, for fes PRs 1013 and 1028. The kit's own host scans two small test cartridges, its own screen finds and starts them, and a keyboard and a pad made on the kit (kithand) do what a person would. It puts everything back.
 gb4: fes PR 1036, Stop with a core that never finishes reading its save.
 gb5: fes PR 1037, the game count on the SYSTEMS wall, with gb2's folders and hands."""
-import contextlib
 import hashlib
 import math
 import os
@@ -221,10 +220,6 @@ def gb_session(label, gid, package, play):
 
 
 def gb4():
-    with whole_cores(): gb_hung_save()
-
-
-def gb_hung_save():
     """fes PR 1036: Stop ends a core that never finishes reading its save, and leaves that save alone. An early package is such a core. The pinned one saves as before, also when Stop comes right after the start."""
     slug = "gbc-test"; system, title, want, wait, _ = CARTS[slug]; right = lambda r: r["ok"] and all(r[k] == v for k, v in want.items())  # noqa: E731
     gid = gb_find({slug: (system, title)})[slug]; rc, _, text = host.cli("core-install", str(W / "pkg1" / f"{EARLY}.fcore")); note("kit", "early package on the PC host", not rc, text[:300])
@@ -245,16 +240,6 @@ def gb_hung_save():
     _, n = gb_session("at-once", gid, PKG.stem, at_once); note("save", "at-once", not n, "Stop right after the start"); c, n = gb_session("last", gid, PKG.stem, settle)
     # The start before may have ended before the cartridge counted it.
     note("save", "last", right(c) and c["saved"] == "OK" and starts(c) - starts(b) in (1, 2) and not n, json.dumps(c)); time.sleep(5); s = shot("home"); note("home", "Home after the last Stop", bool(s) and s["colours"] > 2, json.dumps(s))
-
-
-@contextlib.contextmanager
-def whole_cores():
-    """The kits' present kernel sends a core to the FPGA in pieces, and a late one can hang it until the kit's power is off (fes issue 96, fixed by PR 1070). So these tests let our own driver send each core whole. It leaves nothing on the kit, and a restart ends it at once."""
-    ko, last = K / "cart" / "fes_feed.ko", "/sys/module/fes_feed/parameters/last"
-    if not ko.exists(): note("kit", "cores go to the FPGA whole", None, "no: the job has no fes_feed.ko"); yield; return
-    kit("cat > /tmp/fes_feed.ko", data=ko.read_bytes()); kit("insmod /tmp/fes_feed.ko whole=1; rm /tmp/fes_feed.ko"); note("kit", "cores go to the FPGA whole", kit("cat /sys/module/fes_feed/parameters/whole").strip() == "Y", "fes_feed is in the kernel")
-    try: yield
-    finally: guard("kit", "FPGA loads by our driver", lambda: note("kit", "FPGA loads by our driver", None, kit(f"cat {last}; rmmod fes_feed; grep fes_feed /proc/modules || echo and it is out again")[:600]))
 
 
 OWN = "http://127.0.0.1:8787/api/v1/"  # the kit's own host
@@ -501,10 +486,6 @@ def own_screen(undo):
 
 
 def gb2(test=own_screen):
-    with whole_cores(): own_run(test)
-
-
-def own_run(test):
     undo = []
     try: own_tidy(); test(undo)
     finally:

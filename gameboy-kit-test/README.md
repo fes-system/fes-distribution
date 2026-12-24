@@ -93,9 +93,9 @@ use the package, whichever is still there. It stops if the core or its catalog e
 its business: the harness compares the kit's `core-data` with the state before the job, so they have to go before its first
 look, by name.
 
-The kits' present kernel can hang the FPGA while it loads a core (fes issue 96). `whole_cores()` therefore puts our own driver
-from `feed/module` into the kit's kernel for the time of a test, if the job has it as `cart/fes_feed.ko`: it hands each core
-over in one go, as the kernel of fes PR 1070 does.
+The kits' present kernel can hang the FPGA while it loads a core (fes issue 96). `feed/whole.sh on` puts our own driver from
+`feed/module` into the kit's kernel, which hands each core over in one go, as the kernel of fes PR 1070 does. The kit job runs
+it before it installs its software, and `feed/whole.sh off` as the very last thing, after its restore check.
 
 An entry that a launch makes can't be removed while the host counts it as its own: `DELETE` answers 404. Giving its file a
 name (the same one) makes it an ordinary entry, which can go.

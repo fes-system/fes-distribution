@@ -9,7 +9,7 @@ class T:
     def sleep(s, d): _sleep(d / SPEED)
 time = T()
 from mkcart import glyph
-K = pathlib.Path("/tmp/kt4"); subprocess.run(["rm", "-rf", str(K)]); OUT = K / "out"; OUT.mkdir(parents=True); (K / "cart").mkdir(); (K / "cart/fes_feed.ko").write_bytes(b"\x7fELF"); (K / "games/gbc").mkdir(parents=True); W = pathlib.Path("/w"); DIR = "gb4"; API = "http://pc"; DATA = "/data"; ME = "mister.gameboy"; PKG = pathlib.Path("/x/" + "bf" * 32 + ".fcore")
+K = pathlib.Path("/tmp/kt4"); subprocess.run(["rm", "-rf", str(K)]); OUT = K / "out"; OUT.mkdir(parents=True); (K / "cart").mkdir(); (K / "games/gbc").mkdir(parents=True); W = pathlib.Path("/w"); DIR = "gb4"; API = "http://pc"; DATA = "/data"; ME = "mister.gameboy"; PKG = pathlib.Path("/x/" + "bf" * 32 + ".fcore")
 (K / "cart/read_cart.py").write_bytes((HERE.parent / "read_cart.py").read_bytes()); (K / "games/gbc/FES Game Boy Color Test.gbc").write_bytes(b"rom")
 ids, LAST, rows = set(), [0], []; kits = {"runs": None, "t": 0, "save": None, "saves": 0, "entry": PKG.stem, "events": [], "session": {}}
 def note(kind, label, ok, detail, **x):
@@ -51,12 +51,7 @@ def stop(label):
         if os.environ.get("LOSE"): kits["save"] = "zeros"
     elif time.time() - kits["t"] > 4: kits["saves"] += 1; kits["save"] = f"save{kits['saves']}"
     time.sleep(3); kits["runs"] = None; return note("stop", label, True, "idle")
-def feed(cmd):
-    """Our driver in the pretend kernel."""
-    print("   kit", cmd)
-    return "Y\n" if cmd.startswith("cat /sys/module/fes_feed/parameters/whole") else "load 12: 2048000 bytes whole result 0: s1@300 a2@400 c1@500 a4@9000 e0@9500\nand it is out again\n" if "rmmod" in cmd else ""
 def kit(cmd, data=None, timeout=60, binary=False):
-    if "fes_feed" in cmd: return feed(cmd)
     if cmd == "cat /run/mister-runtime.events.json": return json.dumps({"events": kits["events"]})
     assert cmd == "dmesg" or "dynamic_debug/control" in cmd and not subprocess.run(["sh", "-n", "-c", cmd]).returncode, cmd
     if cmd != "dmesg": print("   kit", cmd)
