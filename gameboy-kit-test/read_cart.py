@@ -13,8 +13,11 @@ def lit(px,w,h,level=96):
         if on: x0,x1=min(x0,on[0]),max(x1,on[-1])
     return x0,y0,x1-x0+1,y1-y0+1
 def text(px,w,h):
-    """18 rows of 20 characters from RGB pixels; '~' is a tile that is no known character."""
-    b=lit(px,w,h)
+    """18 rows of 20 characters from RGB pixels; '~' is a tile that is no known character. The picture is what isn't black,
+    or, inside the TV frame that the launcher draws around it, the largest 10:9 box in the middle."""
+    W=min(w,h*10//9); H=W*9//10; got=[read(px,w,h,b) for b in (lit(px,w,h),((w-W)//2,(h-H)//2,W,H))]
+    return min(got,key=lambda t:sum(r.count('~') for r in t))
+def read(px,w,h,b):
     if not b or b[2]<150 or b[3]<136: return ['~'*20]*18
     X,Y,W,H=b; v=[[sum(px[(o:=3*(w*(Y+int((y+.5)*H/144))+X+int((x+.5)*W/160))):o+3]) for x in range(160)] for y in range(144)]
     lo=min(map(min,v)); hi=max(map(max,v)); t=(lo+hi)/2
