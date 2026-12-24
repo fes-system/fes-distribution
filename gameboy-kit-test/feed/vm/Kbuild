@@ -1,0 +1,3 @@
+obj-m := fake_svc.o try_load.o stratix10-soc.o fes_feed.o
+CFLAGS_stratix10-soc.o := -DCONFIG_FES_DE25_DMA_PLATFORM=1
+CFLAGS_fes_feed.o := -include $(src)/vm_smc.h

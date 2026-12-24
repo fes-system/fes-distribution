@@ -104,3 +104,14 @@ with nothing in between is in the list once.
 With `LEFT=1` an earlier run ended with its kit during a game; the test must clear that away and pass.
 `rehearsal/mock4.py` does the same for `gb4()`, with everything pretended: `OLDSTOP=1` for a Stop that can't end the core, and
 `LOSE=1` for one that writes over the save.
+
+## The feed test (fes issue 96)
+
+`feed/module/fes_feed.c` is a test driver for the DE25's kernel: it sends a core to the FPGA in the kernel's place, in pieces
+with a pause where the test wants one, or whole. Its head says what it takes and answers. It is for one kernel only (built
+against the kit's own) and never part of an image.
+
+`feed/vm` plays it on an emulated board, with the boot firmware's own hand-over code (`bl31_part.inc`, word for word from TF-A)
+and a simple model of the FPGA's controller that can be told to hang when it runs dry. `result-20261224.txt` is what that gave.
+
+`feed/rbfmap.py` shows what kind of data sits where in a core file.
