@@ -1,0 +1,45 @@
+# Game Boy kit test
+
+What the kit test of `mister.gameboy` must show, and our own cartridges for it. Nothing here is published or listed.
+
+## Cartridges
+
+`python3 -B mkcart.py roms` writes `GBTEST.gb` (1 MB, 32 KB saved RAM, Game Boy) and `GBTEST.gbc` (8 MB, 128 KB saved RAM,
+Game Boy Color at double CPU speed):
+
+```
+1c7047f6d36ea81c1a19551b9de14cd1a6c9fa7938dafc2422ac4b520bdce8ef  GBTEST.gb
+e02fa76fbc363b0640fd2e7079c3ffc3bd6ce08929a9bad9b9c8e54fcdd2de5d  GBTEST.gbc
+```
+
+Both show text on a white screen, 20 x 18 characters:
+
+```
+FES GAME BOY TEST
+MODEL 01 SPEED FF V1      01 = Game Boy, 11 = Game Boy Color; FE = double speed
+
+OAM DMA  OK               ROM to sprite memory
+VRAM DMA N/A              ROM to video memory, .gbc only (N/A in the .gb)
+HBL DMA  N/A              the same in H-blank, .gbc only
+
+ROM BANKS 0040            0040 in the .gb, 0200 in the .gbc
+READING   0012            the bank it reads now
+BAD 0000 FIRST 0000       banks that did not match their checksum
+ROUNDS    0003            times it read the whole ROM
+
+SAVED RAM NEW             NEW on the first start, OK when every byte of the last start's RAM came back, BAD if not
+STARTS    0001            counts up through the saved RAM
+
+PADS 00 SEEN 00           pressed now / since the start: 01 right 02 left 04 up 08 down 10 A 20 B 40 Select 80 Start
+FRAMES    00F0            59.73 a second
+RESULT RUNNING            PASS after the first good round (about 5 s in the .gb, 18 s in the .gbc), or FAIL
+```
+
+They play 440 Hz on the left and 659 Hz on the right without a break.
+
+`python3 -B read_cart.py <picture> [x y w h]` reads such a screen from a picture of any scale (the box is the Game Boy
+picture's place in it) and prints the text and a verdict. `text()` and `judge()` in it can be imported.
+
+Two more, by Matt Currie (MIT), with a known picture: `dmg-acid2.gb` and `cgb-acid2.gbc`, in
+https://github.com/c-sp/game-boy-test-roms/releases/download/v7.0/game-boy-test-roms-v7.0.zip with their reference
+pictures (`dmg-acid2-dmg.png`, `cgb-acid2.png`).

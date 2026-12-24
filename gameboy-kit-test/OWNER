@@ -1,0 +1,3 @@
+Owner: Claude, project thread "Port Game Boy core to DE25" (Deano's FES project), 2026-12-24.
+For: the kit test of the Game Boy core (fork fes-system/Gameboy_MiSTer) and of fes PR 1013.
+Scratch branch, never a pull request. Can go once the Game Boy pin PR in fes-system/fes has merged.
