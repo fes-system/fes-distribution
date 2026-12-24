@@ -2,8 +2,9 @@
  *
  * The kit's runtime should log these lines, but up to fes main 8beacd37 its ProductionHardware does not pass ServiceConsole on, so
  * the shell's list of 256 characters stays as it is. This program empties it: a line with the shell's registers, then the characters.
- * It may only run while a fes.mister-shell core is on the FPGA and nobody loads another: a read from a bridge that is switched off
- * can hang the kit. The serial and the sound register are the only ones that change when they are read, and the sound stays alone.
+ * It may only run while a fes.mister-shell core is on the FPGA: a read from a bridge that is switched off can hang the kit. So it
+ * asks the FPGA's driver first, and again after each pause, but whoever calls it should know that no new core is due just then.
+ * The serial and the sound register are the only ones that change when they are read, and the sound stays alone.
  *
  *     aarch64-linux-gnu-gcc -O2 -Wall -Wextra -static -s -o peek peek.c
  *
@@ -21,6 +22,16 @@ static const struct { unsigned at; const char *name; } SHOWN[] = {
 	{0x08, "control"}, {0x0c, "gpo"}, {0x10, "gpi"}, {0x14, "status"}, {0x18, "display"}, {0x1c, "reply"}, {0x20, "fault"}, {0x24, "picture"}, {0x34, "aspect"},
 };
 
+/* Whether the FPGA has its core, and no other is on its way. */
+static int operating(void)
+{
+	char state[16] = "";
+	const int file = open("/sys/class/fpga_manager/fpga0/state", O_RDONLY);
+	const ssize_t got = file < 0 ? -1 : read(file, state, sizeof state - 1);
+	if (file >= 0) close(file);
+	return got > 0 && !strncmp(state, "operating", 9);
+}
+
 int main(int count, char **words)
 {
 	if (count == 2 && !strcmp(words[1], "--here")) return puts("peek runs here") < 0;
@@ -31,6 +42,7 @@ int main(int count, char **words)
 	unsigned char *mapped = mmap(NULL, (size_t)page, PROT_READ, MAP_SHARED, memory, first);
 	if (mapped == MAP_FAILED) return perror("mmap"), 1;
 	volatile const uint32_t *shell = (volatile const uint32_t *)(mapped + (start - first));
+	if (!operating()) return fprintf(stderr, "the FPGA is being loaded\n"), 3;
 	const uint32_t id = shell[ID / 4], version = shell[VERSION / 4];
 	if (id != 0x44324d53 || version >> 16 != 1 || (version & 0xffff) < 2) return fprintf(stderr, "no MiSTer shell: %08x %08x\n", id, version), 2;
 	printf("shell %u.%u", version >> 16, version & 0xffff);
@@ -39,7 +51,11 @@ int main(int count, char **words)
 	/* A character takes 87 us, so after 3 ms without one the core has finished its lines. */
 	for (int left = 1024, waits = 0; left > 0 && waits < 6; ) {
 		const uint32_t word = shell[UART / 4];
-		if (!(word >> 31)) { usleep(500); ++waits; continue; }
+		if (!(word >> 31)) {
+			usleep(500);
+			if (++waits < 6 && !operating()) break;
+			continue;
+		}
 		if (word >> 30 & 1) printf("\n(some characters lost)\n");
 		putchar((int)(word & 0xff));
 		--left; waits = 0;

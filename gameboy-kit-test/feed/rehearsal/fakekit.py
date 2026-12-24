@@ -100,7 +100,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if p.endswith("/launch") and K["loads"] == int(os.environ.get("REFUSE", "-1")): s.out(409, {"error": {"code": "BUSY"}}); return
         if p.endswith("/launch"):
             K["starts"] += 1; K["since"] = uptime(); K["runs"] = STORE.started(json.loads(body)["game_id"]) if STORE else ""; reports = STORE and K["runs"] != os.environ["OLD"]
-            K["said"] = uptime() if reports else None
+            K["said"] = uptime() - 1 if reports else None
         if p.endswith("/launch") and str(K["starts"]) in os.environ.get("SILENT", "").split(","):
             load(2048000); time.sleep(0.3); load(1294336); time.sleep(0.3); load(1294336)
             with open(R / "run/fogcast/software/supervisor.log", "a") as f: f.write("mister-runtime operation=load_core phase=failure system= core=mister.gameboy error=io_failed message=deadline exceeded: the core has not " + ("acknowledged a word, GPI 0x2acc0025" if reports else "taken the last GPO word, GPO 0x00000000") + "\n")

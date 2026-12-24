@@ -31,8 +31,17 @@ recovered() {
 }
 silences() { cat $LOG.1 $LOG 2>/dev/null | grep -c -e 'the core has not' -e 'the MiSTer core signature'; }
 gave() { cat $LOG.1 $LOG 2>/dev/null | grep -o 'GPI 0x[0-9a-f]\{8\}'; }
-# Only while our core is on the FPGA: peek must not read while another core is loaded.
+# Only while our core is on the FPGA and no other is due: peek must not read while one is loaded.
 peek() { [ ! -x $D/peek ] || { read up idle < /proc/uptime; echo "at $up"; $D/peek; } >> $D/look/$i.words 2>&1; }
+# As long as a start has no answer: 2 to 3 s after our core's load, and 3 s later. The kit's software gives a silent core 10 s.
+early() {
+  while [ "$(wc -l < $D/loads.txt)" = $noted ]; do sleep 1; [ -e $D/waiting ] || return; done
+  for n in 1 2 3 4; do
+    sleep 1
+    [ -e $D/waiting ] && [ "$(wc -l < $D/loads.txt)" = $((noted + 1)) ] || return
+    [ $n = 2 ] || [ $n = 3 ] || peek
+  done
+}
 # What there is for a start that did not go well: the runtime's words, and the end of the log.
 ended() {
   gave | tail -n +$((given + 1)) >> $D/look/$i.words
@@ -65,7 +74,9 @@ trap 'exit 6' TERM
 i=0 failed=0
 while [ $i -lt $1 ]; do
   i=$((i + 1)) quiet=$(silences) noted=$(wc -l < $D/loads.txt) given=$(gave | wc -l)
+  touch $D/waiting; early & early=$!
   code=$(post session/launch "{\"game_id\":\"$2\"}"); took="${code#* } s" code=${code%% *}
+  rm $D/waiting; wait $early
   if [ "$code" = 200 ]; then
     line start 200 "$took $(last)"
     sleep 1
