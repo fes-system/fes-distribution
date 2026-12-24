@@ -14,5 +14,6 @@ native = subprocess.run(["/tmp/fk/kssh", "D25", ns["NATIVE"]], capture_output=Tr
 print(json.dumps({"schema": 1, "kit_id": "de25-j8g", "serial": "TRWU8J8G", "target_id": "e2a51a4f-bae2-4041-a4e4-51f6774d4e45", "image_sha256": "ab" * 32, "kit_sw": "05783db8", "boot_id": re.search("boot_id=(.*)", native)[1], "baseline_state_sha256": hashlib.sha256(native.encode()).hexdigest()}))
 PY
 case "$*" in *OFFRECORD=1*) sed -i 's/05783db8/8dc8425c/' /tmp/fk/record.json;; *STOP=1*) (sleep 27; pkill -TERM -P $$ -f "[f]eed_proof.py") & esac
-env "$@" DE25_KSSH=/tmp/fk/kssh DE25_SERIAL=TRWU8J8G DE25_POOL_HELD=1 DE25_CLAIM_TOKEN=token DE25_RESTORE_BASELINE=/tmp/fk/record.json python3 -B $H/../feed_proof.py --run-dir /tmp/fk/run --module /tmp/fk/fes_feed.ko --sha256 $(sha256sum < /tmp/fk/fes_feed.ko | cut -d' ' -f1) --game fpga-grey --restore-tool $F/scripts/de25_restore.py --rerecord-tool $F/scripts/powerboat/de25_boot_rerecord.py
+MORE=(); for v in "$@"; do case "$v" in ONLY=*) MORE+=(--only "${v#*=}");; LIMIT=*) MORE+=(--silent-limit "${v#*=}");; esac; done
+env "$@" DE25_KSSH=/tmp/fk/kssh DE25_SERIAL=TRWU8J8G DE25_POOL_HELD=1 DE25_CLAIM_TOKEN=token DE25_RESTORE_BASELINE=/tmp/fk/record.json python3 -B $H/../feed_proof.py --run-dir /tmp/fk/run --module /tmp/fk/fes_feed.ko --sha256 $(sha256sum < /tmp/fk/fes_feed.ko | cut -d' ' -f1) --game fpga-grey --restore-tool $F/scripts/de25_restore.py --rerecord-tool $F/scripts/powerboat/de25_boot_rerecord.py "${MORE[@]}"
 echo "exit $?"

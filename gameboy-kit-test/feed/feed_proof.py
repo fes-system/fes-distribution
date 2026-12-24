@@ -148,8 +148,8 @@ def pairs(phase, starts, wanted):
             if what == "silent":
                 SILENT[phase] = SILENT.get(phase, 0) + 1
                 say(f"{phase}: the core stayed silent after a good FPGA load: {line[:900]}")
-                if sum(SILENT.values()) > 60:
-                    raise Trouble("the core stayed silent more than 60 times")
+                if sum(SILENT.values()) > ARGS.silent_limit:
+                    raise Trouble(f"the core stayed silent more than {ARGS.silent_limit} times")
             for x in loads:
                 sizes[f"{x[1]} {x[2]}"] = sizes.get(f"{x[1]} {x[2]}", 0) + 1
     finally:
@@ -387,9 +387,10 @@ def main():
         kit("insmod /tmp/feed/fes_feed.ko")
         say("the module is in: " + kit("grep fes_feed /proc/modules").strip())
         for phase, wanted, starts in PLAN:
-            settings(wanted)
-            pairs(phase, starts, wanted)
-        say("NO HANG in the whole list")
+            if phase.startswith(ONLY):
+                settings(wanted)
+                pairs(phase, starts, wanted)
+        say(f"NO HANG in {'these phases' if ARGS.only else 'the whole list'}")
     except (Exception, Stopped) as e:  # noqa: BLE001
         hang = str(e) if stuck() else ""
         say(f"HANG: {hang}" if hang else f"STOPPED, but the FPGA is fine: {e!r}")
@@ -437,7 +438,12 @@ if __name__ == "__main__":
     parser.add_argument("--rerecord-tool", type=pathlib.Path, required=True, help="fes scripts/powerboat/de25_boot_rerecord.py")
     parser.add_argument("--serial-log", type=pathlib.Path, help="our recorder of the kit's serial console; it runs along")
     parser.add_argument("--jtag", action="store_true", help="read the state over the USB cable after a hang")
+    parser.add_argument("--only", default="", help="a part of the list: what the names of its phases begin with, with ';' between them")
+    parser.add_argument("--silent-limit", type=int, default=60, help="end the test when the core stayed silent more often than this")
     ARGS = parser.parse_args()
+    ONLY = tuple(x.strip() for x in ARGS.only.split(";") if x.strip()) or ("",)
+    if missing := [x for x in ONLY if not any(name.startswith(x) for name, *_ in PLAN)]:
+        parser.error(f"no phase is called {missing}; there are {[name for name, *_ in PLAN]}")
     HERE, OUT, TOKEN = pathlib.Path(__file__).resolve().parent, ARGS.run_dir.resolve(), os.environ.get("DE25_CLAIM_TOKEN", "")
     RECORD, COUNT, SILENT, STREAMS = pathlib.Path(os.environ.get("DE25_RESTORE_BASELINE", "")), {}, {}, []
     (OUT / "out").mkdir(parents=True, exist_ok=False)

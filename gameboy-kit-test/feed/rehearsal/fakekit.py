@@ -34,7 +34,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if p.endswith("/launch") and K["loads"] == int(os.environ.get("REFUSE", "-1")): s.out(409, {"error": {"code": "BUSY"}}); return
         if p.endswith("/launch"): K["starts"] += 1
         if p.endswith("/launch") and str(K["starts"]) in os.environ.get("SILENT", "").split(","):
-            load(2048000); time.sleep(0.3); load(1294336)
+            load(2048000); time.sleep(0.3); load(1294336); time.sleep(0.3); load(1294336)
             with open(R / "run/fogcast/software/supervisor.log", "a") as f: f.write("mister-runtime operation=load_core phase=failure system= core=mister.gameboy error=io_failed message=deadline exceeded: the core has not taken the last GPO word, GPO 0x00000000\n")
             s.out(500, {"error": {"code": "MISTER_UNAVAILABLE", "message": "MiSTer is unavailable"}}); return
         if p.endswith("/launch"): ok = load(2048000); K["state"] = "active" if ok else "failed"; s.out(200 if ok else 502, {"state": K["state"]})
