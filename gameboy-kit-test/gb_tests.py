@@ -7,17 +7,17 @@ import math
 import os
 import queue
 import shlex
-import subprocess
 import threading
 import urllib.error
+from subprocess import PIPE, Popen  # not the module: net.py has a subprocess object of its own
 
 sys.path.insert(0, str(K / "cart"))
 import read_cart  # noqa: E402
 
 FAST = 109  # the pad's X, which the core uses for fast forward
 FPS = 59.7275
-CARTS = {"gb-test": ("gb", "FES Game Boy Test", {"model": "01", "speed": "FF", "vram": "N/A", "hbl": "N/A", "banks": "0040"}, 20),
-         "gbc-test": ("gbc", "FES Game Boy Color Test", {"model": "11", "speed": "FE", "vram": "OK", "hbl": "OK", "banks": "0200"}, 45)}
+CARTS = {"gb-test": ("gb", "FES Game Boy Test", {"model": "01", "speed": "FF", "vram": "N/A", "hbl": "N/A", "banks": "0040"}, 20, 32768),
+         "gbc-test": ("gbc", "FES Game Boy Color Test", {"model": "11", "speed": "FE", "vram": "OK", "hbl": "OK", "banks": "0200"}, 45, 131072)}
 ACID = {"dmg-acid2": ("gb", "dmg-acid2", "dmg-acid2-dmg.png"), "cgb-acid2": ("gbc", "cgb-acid2", "cgb-acid2.png")}
 
 
@@ -116,7 +116,7 @@ def gb_tones(slug, path):
 
 def gb_cart(slug, gid):
     """One test cartridge, started twice: everything it checks, the pads, fast forward, a minute of frame rate and sound, then the saved RAM."""
-    _, _, want, wait = CARTS[slug]; right = lambda r: r["ok"] and all(r[k] == v for k, v in want.items())  # noqa: E731
+    _, _, want, wait, size = CARTS[slug]; right = lambda r: r["ok"] and all(r[k] == v for k, v in want.items())  # noqa: E731
     old = manifest(); at = must(slug, gid); base = fields(); r = gb_settle(slug + "-first", wait); note("cartridge", slug, right(r), json.dumps(r))
     guard("shape", slug, aspect, slug, False); q = gb_read(slug + "-display", "display"); note("display", slug, right(q), json.dumps({k: q[k] for k in ("size", "model", "banks", "result")}))
     guard("pads", slug, gb_pads, slug); guard("fast forward", slug, gb_fast, slug)
@@ -124,7 +124,8 @@ def gb_cart(slug, gid):
     LAST[0] = time.time(); rec = recorder(slug + "-sound"); guard("pacing", slug, pace, slug, FPS); rec.stop(); guard("tones", slug, gb_tones, slug, rec.path)
     e = gb_read(slug + "-last"); now = fields(); note("cartridge", slug + " at the end", right(e) and int(e["rounds"], 16) > int(r["rounds"], 16), json.dumps(e))
     note("underflows", slug, now["underflows"] == base["underflows"] and not now["error"], json.dumps({"after the start": base, "at the end": now})); done(slug, at)
-    new = manifest(); files = [[p, int(kit(f"stat -c %s '{DATA}/{p}'").strip() or 0)] for p in new if new[p] != old.get(p)]; note("save", slug + " files", None, json.dumps(files)[:900])
+    new = manifest(); files = [[p, int(kit(f"wc -c < '{DATA}/{p}'").strip() or 0)] for p in new if new[p] != old.get(p)]
+    note("save", slug + " size", any(size <= n < size + 512 for _, n in files), json.dumps({"saved RAM": size, "files changed, with their header and digest": files})[:900])
     at = must(slug + "-again", gid); s = gb_settle(slug + "-again", wait)
     note("save", slug, right(s) and s["saved"] == "OK" and int(s["starts"], 16) == int(r["starts"], 16) + 1, json.dumps({"first start": [r["saved"], r["starts"]], "second start": [s["saved"], s["starts"]], "result": s["result"]})); done(slug + "-again", at)
 
@@ -209,7 +210,7 @@ class Hands:
     """The keyboard and the pad on the kit. They are there as long as this connection is."""
     def __init__(self):
         kit("cat > /tmp/kithand && chmod 700 /tmp/kithand", data=(K / "cart" / "kithand").read_bytes(), timeout=120)
-        self.p = subprocess.Popen(["/home/deano/lander-hilq/kits/kssh", os.environ["C_KIT"], "-i", "exec /tmp/kithand 2>&1"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.p = Popen(["/home/deano/lander-hilq/kits/kssh", os.environ["C_KIT"], "-i", "exec /tmp/kithand 2>&1"], stdin=PIPE, stdout=PIPE, text=True)
         self.q = queue.Queue(); threading.Thread(target=lambda: [self.q.put(x.strip()) for x in self.p.stdout], daemon=True).start()
         got = self.q.get(timeout=40)
         if got != "ready": raise RuntimeError(f"kithand: {got}")
@@ -275,7 +276,14 @@ def own_setup(undo, was):
     return hands, games
 
 
-def own_play(hands, undo, label, slug, gid):
+def own_forget(games):
+    """Removes the entries the launcher made for the two cartridges. The call that finds one makes it if it was never there."""
+    for slug, gid in games.items():
+        e = own("library/local-core-entry", {"package_id": PKG.stem, "game_id": gid}).get("game_id"); ids.add(e or gid)
+        note("undo", "entry " + slug, bool(e) and own(f"library/core-entries/{e}", None, "DELETE").get("game_id") == e, str(e))
+
+
+def own_play(hands, label, slug, gid):
     """Finds the title with Home's search, starts it with Enter and waits for the cartridge's verdict. Returns the log offset and the screen."""
     _, title, want = KCARTS[slug]; at = logsize(); hands("key esc", "key esc", "key tab", gap=1); hands(*["key backspace 30"] * 24); hands("type " + title.lower()); time.sleep(3); hands("key enter"); time.sleep(4); shot(label + "-shelf"); r = None
     for _ in range(3):  # a second Enter is for a title that shows its page first
@@ -288,10 +296,8 @@ def own_play(hands, undo, label, slug, gid):
         shot(label + "-no-start")
     else: raise RuntimeError(f"{label}: no picture from the cartridge; session {own('session')}"[:600])
     LAST[0] = time.time(); r = gb_settle(label, 30); note("start", label, r["ok"] and all(r[k] == v for k, v in want.items()), json.dumps(r))
-    entry = own("library/local-core-entry", {"package_id": PKG.stem, "game_id": gid}); e = entry.get("game_id"); names = [m.get("name") for m in entry.get("media", [])]
+    entry = own("library/local-core-entry", {"package_id": PKG.stem, "game_id": gid}); names = [m.get("name") for m in entry.get("media", [])]
     note("start", label + " file name", names == [f"{title}.{KCARTS[slug][0]}"], json.dumps(entry)[:600])
-    if e and e not in ids:
-        ids.add(e); undo.append(("entry " + slug, lambda: note("undo", "entry " + slug, own(f"library/core-entries/{e}", None, "DELETE").get("game_id") == e, e)))
     q = gb_read(label + "-display", "display"); note("display", label, q["ok"] and all(q[k] == v for k, v in want.items()), json.dumps({k: q[k] for k in ("size", "model", "result")}))
     return at, r
 
@@ -327,11 +333,11 @@ def own_screen(undo):
     (OUT / "kit-before.json").write_text(json.dumps(was, indent=1)); bad = {k: v for k, v in was.items() if isinstance(v, dict) and "error" in v}
     if bad or "libraries" not in was: note("kit", "state before", False, json.dumps(bad or was)[:900]); return
     undo.append(("session", lambda: note("undo", "session", own_idle(5) == "idle" or (own("session/stop", {}), own_idle(60))[1] == "idle", "the kit's own host has no game")))
-    hands, games = own_setup(undo, was)
+    hands, games = own_setup(undo, was); undo.append(("entries", lambda: own_forget(games)))
     for slug in KCARTS:
-        at, a = own_play(hands, undo, slug, slug, games[slug]); guard("pads", slug, own_pads, hands, slug)
+        at, a = own_play(hands, slug, slug, games[slug]); guard("pads", slug, own_pads, hands, slug)
         if slug == "colour": guard("pads", slug + " Select alone", own_select, hands, slug)
-        own_stop(hands, slug, at); at, b = own_play(hands, undo, slug + "-again", slug, games[slug])
+        own_stop(hands, slug, at); at, b = own_play(hands, slug + "-again", slug, games[slug])
         note("save", slug, b["saved"] == "OK" and int(b["starts"], 16) == int(a["starts"], 16) + 1, json.dumps({"first start": [a["saved"], a["starts"]], "second start": [b["saved"], b["starts"]]})); own_stop(hands, slug + "-again", at)
     hands("key esc", "key ]", "key left", "key left", "key down", "key down", "key right", gap=1); shot("own-systems"); hands("key enter"); time.sleep(4); shot("own-core-screen"); hands("key esc", "key [", gap=1.5)
     note("core screen", "Game Boy", None, "pictures own-systems and own-core-screen: it lists both folders' games")
