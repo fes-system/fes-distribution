@@ -12,6 +12,7 @@ for line in sys.stdin:
         elif n == "backspace" and d["typing"]: d["q"] = d["q"][:-1]
         elif n == "enter":
             if d["typing"]: d["typing"] = False; d["focus"] = next((k for k, t in d["titles"].items() if d["q"] and d["q"] in t), None)
+            elif d["focus"] and os.environ.get("NOSTART") and d["focus"] == "colour" and d["starts"].get("colour") == 1 and not d.get("missed"): d["missed"] = True  # one Enter that starts nothing
             elif d["focus"]:
                 k = d["focus"]; st = d["starts"].get(k, 0) + 1; d["starts"][k] = st; d["game"] = k; d["t"] = time.time(); d["seen"] = 0; d["held"] = 0; d["bench"] = False
         elif n == "esc": d["typing"] = False
@@ -20,7 +21,10 @@ for line in sys.stdin:
         for w in ((v,) if v != "tap" else ("down", "up")):
             if w == "down": down[n] = time.time()
             if n in ("select",):
-                if w == "up" and "start" not in down and not d.get("chord"): d["bench"] = True
+                if w == "up" and "start" not in down and not d.get("chord"):
+                    if os.environ.get("CRASH"): (S.parent / "kit.log").open("a").write("rooms: room example.system: draw callback: attempt to concatenate a nil value\n")
+                    d["bench"] = True; d.setdefault("events", []).append({"sequence": len(d.get("events", [])) + 1, "kind": "ui.nav", "detail": {"reason": "room", "view": "room:example.system"}})
+            elif n == "x": pass
             elif not (n == "start" and "select" in down):
                 if d["bench"]:
                     if n == "b" and w == "up": d["bench"] = False

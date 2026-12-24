@@ -47,7 +47,13 @@ class Host:
             if m == "DELETE": kitpk["packages"] = [p for p in kitpk["packages"] if p["package_id"] not in u]; return io.BytesIO(b"")
             raise SystemExit("what is " + u)
     def req(s, p, d=None, timeout=0): return {}
-host = Host(); made = {}
+host = Host(); made = {}; named = set(); LOG = str(G / "kit.log")
+pathlib.Path(LOG).write_text("tenfoot: menu present acknowledged seq=300 generation=4 displayed_sequence=50 path=present suppressed=2\n")
+def refused():
+    """The kit's log lines for the test's own pictures while the core has none, and for a few frames that the display refused."""
+    lines = ['{"level":"INFO","msg":"request","method":"GET","path":"/v1/display/frame","status":422,"error_code":"UNSUPPORTED_OPERATION"}']
+    lines += [f"tenfoot: menu present acknowledged seq={a} generation=4 displayed_sequence={b} path=present suppressed=2" for a, b in ((308, 55), (318, 62))]
+    with open(LOG, "a") as f: f.writelines(x + "\n" for x in lines)
 def kit(cmd, data=None, timeout=60, binary=False):
     print("   kit", cmd[:170], f"<{len(data)} bytes" if data and len(data) > 200 else data or "")
     d = st(); m = re.search(r"-X (\w+) .*?api/v1/([^']*)", cmd); r = None
@@ -58,7 +64,16 @@ def kit(cmd, data=None, timeout=60, binary=False):
         elif p == "kit/local-cores": r = {"cores": [{"core_id": s["core_id"], "package_id": s["package_id"], "cartridge": True} for s in kitpk["selections"]]}
         elif p == "library/local-core-entry":
             b = json.loads(data); g = "grey" if b["game_id"].startswith("gb-") else "colour"; e = made.setdefault(g, "fpga-" + g); r = {"game_id": e, "media": [{"unit": 0, "role": "blob", "media_id": "bb", "name": {"grey": "FES Grey Test.gb", "colour": "FES Colour Test.gbc"}[g]}]}
-        elif p.startswith("library/core-entries/") and w == "DELETE": r = {"game_id": p.split("/")[-1]}
+        elif p.startswith("debug/ui-events"): r = {"events": [e for e in d.get("events", []) if e["sequence"] > int(p.rpartition("=")[2])]}; refused()
+        elif p == "library/core-entries" and w == "GET": r = {"entries": [{"game_id": e} for e in named]}
+        elif p.endswith("/media-name"):  # as the real host has it: a helper that got a name is an ordinary entry
+            e = p.split("/")[-2]
+            if e not in (*made.values(), "fpga-fes-grey-test-ef55f3306188"): return '{"error":{"code":"ROM_NOT_FOUND","message":"catalog game was not found"}}\n404'
+            named.add(e); r = json.loads(data)
+        elif p.startswith("library/core-entries/") and w == "DELETE":
+            e = p.split("/")[-1]
+            if e not in named: return '{"error":{"code":"ROM_NOT_FOUND","message":"catalog game was not found"}}\n404'
+            named.discard(e); r = {"game_id": e}
         if r is not None: return json.dumps(r) + "\n200"
     if cmd.startswith("fes-kit-software"): cmd = "/tmp/gb2/bin/" + cmd
     cmd = cmd.replace("/run/fogcast/fesdata3", "/tmp/gb2/fes").replace("/media/fat/fogcast/state", "/tmp/gb2/state").replace("/tmp/kithand", "/tmp/gb2/kithand").replace("127.0.0.1:8787", "127.0.0.1:18787")
@@ -67,8 +82,8 @@ def kit(cmd, data=None, timeout=60, binary=False):
     if q.returncode: raise RuntimeError(f"kit command rc={q.returncode}: {q.stderr.decode()[:200]}")
     return q.stdout if binary else q.stdout.decode(errors="replace")
 def shot(label, video=None): (OUT / f"{label}.png").write_bytes(screen("display")); return {"colours": 5}
-def logsize(): return 0
-def faults(at): return []
+def logsize(): return os.path.getsize(LOG)
+def faults(at): return [l for l in open(LOG).read()[at:].splitlines() if "error" in l and not l.startswith(("tenfoot:", "rooms:"))]
 def event(*a): raise SystemExit("event in gb2")
 exec(compile(pathlib.Path("/home/user/fes-distribution/gameboy-kit-test/gb_tests.py").read_text(), "gb_tests.py", "exec"), globals())
 if os.environ.get("BREAK"):  # an error in the middle: everything must still be undone
