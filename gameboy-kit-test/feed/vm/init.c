@@ -113,6 +113,10 @@ int main(void)
 	r = feed("ask", "again"); check(!r, "%s", get(FEED "ask"));
 	r = load(2048000, &us, &state); check(!r && taken() == 2048000, "again when the SDM is back: %d", r);
 	feed("ask", "id"); printf("  %s\n", get(FEED "ask"));
+	r = open("/core.bin", O_WRONLY | O_CREAT, 0600); bad = 0; for (int i = 0; i < 1294336 / 1024; i++) bad += write(r, text, 1024) != 1024; close(r);
+	r = feed("load", "/core.bin\n"); check(!bad && !r && taken() == 1294336, "a core file loaded without the kit's software: %d, SDM took %d", r, taken()); printf("  %s\n", get(FEED "last"));
+	r = feed("load", "/none.bin"); check(r == -2, "a core file that isn't there: %d", r);
+	r = load(2048000, &us, &state); check(!r && taken() == 2048000, "and the usual way after it: %d", r);
 
 	r = klogctl(3, text, sizeof(text) - 1); text[r < 0 ? 0 : r] = 0; bad = 0;
 	for (line = strtok(text, "\n"); line; line = strtok(NULL, "\n"))

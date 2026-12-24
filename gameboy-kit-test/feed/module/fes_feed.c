@@ -20,6 +20,8 @@
  *   last       the last load, with times in microseconds
  *   ask        a question to a stuck SDM: reconfig-status, config-status, id,
  *              done, claim. "again" lets the kernel load after a failed load.
+ *   load       a core file on the kit, loaded without the kit's software: the
+ *              way back from a hang, if there is one short of a power switch
  *
  * The boot firmware hands a piece on only with the next call: after submission
  * n+1 the SDM has n pieces, and the last one goes out with the first claim.
@@ -31,6 +33,7 @@
 #include <linux/firmware/intel/stratix10-smc.h>
 #include <linux/firmware/intel/stratix10-svc-client.h>
 #include <linux/io.h>
+#include <linux/kernel_read_file.h>
 #include <linux/kthread.h>
 #include <linux/ktime.h>
 #include <linux/module.h>
@@ -40,6 +43,7 @@
 #include <linux/sizes.h>
 #include <linux/smp.h>
 #include <linux/string.h>
+#include <linux/vmalloc.h>
 
 /* As in drivers/fpga/stratix10-soc.c of the kernel this is built for. */
 #define NUM_SVC_BUFS	4
@@ -363,6 +367,36 @@ static int ask_get(char *text, const struct kernel_param *kp)
 
 static const struct kernel_param_ops ask_ops = { .set = ask_set, .get = ask_get };
 module_param_cb(ask, &ask_ops, NULL, 0600);
+
+static int load_set(const char *text, const struct kernel_param *kp)
+{
+	struct fpga_image_info *info;
+	char path[100];
+	void *core = NULL;
+	ssize_t size;
+	int ret;
+
+	if (!mgr)
+		return -ENODEV;
+	strscpy(path, text, sizeof(path));
+	size = kernel_read_file_from_path(strim(path), 0, &core, SZ_32M, NULL, READING_FIRMWARE);
+	if (size < 0)
+		return size;
+	info = fpga_image_info_alloc(&mgr->dev);
+	ret = info ? fpga_mgr_lock(mgr) : -ENOMEM;
+	if (!ret) {
+		info->buf = core;
+		info->count = size;
+		ret = fpga_mgr_load(mgr, info);
+		fpga_mgr_unlock(mgr);
+	}
+	fpga_image_info_free(info);
+	vfree(core);
+	return ret;
+}
+
+static const struct kernel_param_ops load_ops = { .set = load_set };
+module_param_cb(load, &load_ops, NULL, 0200);
 
 /* The driver's private data must look like what we know, or this is another kernel. */
 static int feed_check(const struct s10_priv *priv, const struct device *dev)

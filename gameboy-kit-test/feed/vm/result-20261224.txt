@@ -2,105 +2,110 @@ PASS fake service: 0
 PASS kernel's driver: 0
 PASS loader: 0
 manager: unknown, state unknown
-PASS kernel's way 100: result 0 state 14, 1 calls, 79575 us
-PASS kernel's way 524288: result 0 state 14, 1 calls, 77896 us
-PASS kernel's way 524289: result 0 state 14, 2 calls, 77483 us
-PASS kernel's way 1294336: result 0 state 14, 3 calls, 80869 us
-PASS kernel's way 2048000: result 0 state 14, 4 calls, 87276 us
-PASS kernel's way 2097152: result 0 state 14, 4 calls, 86119 us
-PASS kernel's way 2158592: result 0 state 14, 5 calls, 95947 us
-PASS kernel's way 3932160: result 0 state 14, 8 calls, 106371 us
-PASS kernel's way 4161536: result 0 state 14, 8 calls, 105222 us
-PASS kernel's way 4194240: result 0 state 14, 8 calls, 107266 us
-PASS kernel's way 4194304: result 0 state 14, 8 calls, 107549 us
-PASS kernel's way 5000000: result 0 state 14, 10 calls, 118963 us
+PASS kernel's way 100: result 0 state 14, 1 calls, 83729 us
+PASS kernel's way 524288: result 0 state 14, 1 calls, 75742 us
+PASS kernel's way 524289: result 0 state 14, 2 calls, 76991 us
+PASS kernel's way 1294336: result 0 state 14, 3 calls, 79737 us
+PASS kernel's way 2048000: result 0 state 14, 4 calls, 85221 us
+PASS kernel's way 2097152: result 0 state 14, 4 calls, 86048 us
+PASS kernel's way 2158592: result 0 state 14, 5 calls, 99068 us
+PASS kernel's way 3932160: result 0 state 14, 8 calls, 105728 us
+PASS kernel's way 4161536: result 0 state 14, 8 calls, 107883 us
+PASS kernel's way 4194240: result 0 state 14, 8 calls, 107999 us
+PASS kernel's way 4194304: result 0 state 14, 8 calls, 109171 us
+PASS kernel's way 5000000: result 0 state 14, 10 calls, 119325 us
 PASS fes_feed in: 0
-PASS pieces 100: result 0 state 14, 1 calls (kernel's own way 1), SDM took 100, 79557 us
-  load 1: 100 bytes in pieces result 0: s1@227 a2@567 c1@1316 a4@6202 e0@12347
-PASS pieces 524288: result 0 state 14, 1 calls (kernel's own way 1), SDM took 524288, 74521 us
-  load 2: 524288 bytes in pieces result 0: s1@288 a2@376 c1@573 a4@8606 e0@9118
-PASS pieces 524289: result 0 state 14, 2 calls (kernel's own way 2), SDM took 524289, 78341 us
-  load 3: 524289 bytes in pieces result 0: s1@294 a2@386 s2@621 a2@1180 c2@1483 a4@9367 e0@9957
-PASS pieces 1294336: result 0 state 14, 3 calls (kernel's own way 3), SDM took 1294336, 82997 us
-  load 4: 1294336 bytes in pieces result 0: s1@366 a2@1600 s2@4206 a2@5209 s3@5477 a2@5587 c3@5736 a4@17284 e0@17875
-PASS pieces 2048000: result 0 state 14, 4 calls (kernel's own way 4), SDM took 2048000, 91310 us
-  load 5: 2048000 bytes in pieces result 0: s1@425 a2@582 s2@1259 a2@1676 s3@2230 a2@2303 s4@2688 a4@20934 e0@21885
-PASS pieces 2097152: result 0 state 14, 4 calls (kernel's own way 4), SDM took 2097152, 88726 us
-  load 6: 2097152 bytes in pieces result 0: s1@429 a2@620 s2@1253 a2@1349 s3@2433 a2@2968 s4@3395 a4@20843 e0@21380
-PASS pieces 2158592: result 0 state 14, 5 calls (kernel's own way 5), SDM took 2158592, 92384 us
-  load 7: 2158592 bytes in pieces result 0: s1@332 a2@458 s2@1059 a2@1183 s3@1778 a2@1848 s4@2294 a4@18298 s5@19442 a2@19510 c5@19650 a4@24986 e0@25501
-PASS pieces 3932160: result 0 state 14, 8 calls (kernel's own way 8), SDM took 3932160, 102021 us
-  load 8: 3932160 bytes in pieces result 0: s1@473 a2@581 s2@1249 a2@1334 s3@1850 a2@1993 s4@3118 a4@18690 s5@19476 a2@19556 s6@19985 a2@20038 s7@20882 a2@20963 s8@21461 a4@34583 e0@35035
-PASS pieces 4161536: result 0 state 14, 8 calls (kernel's own way 8), SDM took 4161536, 110662 us
-  load 9: 4161536 bytes in pieces result 0: s1@271 a2@357 s2@1174 a2@1448 s3@2056 a2@2137 s4@2793 a4@18874 s5@19993 a2@20090 s6@20619 a2@21200 s7@21575 a2@21635 s8@22023 a4@37664 e0@38163
-PASS pieces 4194240: result 0 state 14, 8 calls (kernel's own way 8), SDM took 4194240, 105132 us
-  load 10: 4194240 bytes in pieces result 0: s1@322 a2@410 s2@1898 a2@1986 s3@2362 a2@2414 s4@2861 a4@18887 s5@19801 a2@19878 s6@20383 a2@20450 s7@21291 a2@21365 s8@21797 a4@38496 e0@39134
-PASS pieces 4194304: result 0 state 14, 8 calls (kernel's own way 8), SDM took 4194304, 105281 us
-  load 11: 4194304 bytes in pieces result 0: s1@656 a2@817 s2@1407 a2@1486 s3@1968 a2@2025 s4@2540 a4@18449 s5@19714 a2@19881 s6@20532 a2@20621 s7@21037 a2@21094 s8@21463 a4@38516 e0@39544
-PASS pieces 5000000: result 0 state 14, 10 calls (kernel's own way 10), SDM took 5000000, 116305 us
-  load 12: 5000000 bytes in pieces result 0: s1@1075 a2@1191 s2@1800 a2@1878 s3@2398 a2@2465 s4@2934 a4@20989 s5@21827 a2@21920 s6@22382 a2@22441 s7@22863 a2@22915 s8@23461 a4@39647 s9@41042 a2@41113 s10@41464 a2@41522 c10@41595 a4@49921 e0@50472
-PASS whole 100: result 0 state 14, 1 calls, SDM took 100, 74277 us
-  load 13: 100 bytes whole result 0: s1@34 a2@115 c1@254 a4@5937 e0@6400
-PASS whole 524288: result 0 state 14, 1 calls, SDM took 524288, 76359 us
-  load 14: 524288 bytes whole result 0: s1@960 a2@1057 c1@1258 a4@8944 e0@9488
-PASS whole 524289: result 0 state 14, 1 calls, SDM took 524289, 74350 us
-  load 15: 524289 bytes whole result 0: s1@307 a2@449 c1@587 a4@8308 e0@8870
-PASS whole 1294336: result 0 state 14, 1 calls, SDM took 1294336, 81901 us
-  load 16: 1294336 bytes whole result 0: s1@861 a2@1517 c1@1887 a4@16111 e0@16570
-PASS whole 2048000: result 0 state 14, 1 calls, SDM took 2048000, 88476 us
-  load 17: 2048000 bytes whole result 0: s1@1258 a2@1363 c1@1564 a4@19015 e0@20019
-PASS whole 2097152: result 0 state 14, 1 calls, SDM took 2097152, 91071 us
-  load 18: 2097152 bytes whole result 0: s1@1752 a2@1875 c1@2026 a4@23873 e0@24925
-PASS whole 2158592: result 0 state 14, 1 calls, SDM took 2158592, 91313 us
-  load 19: 2158592 bytes whole result 0: s1@2145 a2@2270 c1@2837 a4@24240 e0@25204
-PASS whole 3932160: result 0 state 14, 1 calls, SDM took 3932160, 102211 us
-  load 20: 3932160 bytes whole result 0: s1@2924 a2@3030 c1@3150 a4@34406 e0@35016
-PASS whole 4161536: result 0 state 14, 1 calls, SDM took 4161536, 100345 us
-  load 21: 4161536 bytes whole result 0: s1@2930 a2@3047 c1@3193 a4@34287 e0@34859
-PASS whole 4194240: result 0 state 14, 1 calls, SDM took 4194240, 102089 us
-  load 22: 4194240 bytes whole result 0: s1@2227 a2@2885 c1@2990 a4@34893 e0@35425
-PASS whole 4194304: result 0 state 14, 2 calls, SDM took 4194304, 103112 us
-  load 23: 4194304 bytes whole result 0: s1@2498 a2@2620 c1@2899 a4@36402 e0@36945
-PASS whole 5000000: result 0 state 14, 10 calls, SDM took 5000000, 114289 us
-  load 24: 5000000 bytes in pieces result 0: s1@292 a2@378 s2@869 a2@932 s3@1257 a2@1300 s4@2478 a4@18297 s5@19365 a2@19429 s6@19853 a2@19911 s7@20230 a2@20271 s8@21024 a4@37070 s9@38363 a2@38440 s10@38822 a2@38906 c10@39425 a4@47906 e0@48438
+PASS pieces 100: result 0 state 14, 1 calls (kernel's own way 1), SDM took 100, 80600 us
+  load 1: 100 bytes in pieces result 0: s1@373 a2@741 c1@2423 a4@8157 e0@8976
+PASS pieces 524288: result 0 state 14, 1 calls (kernel's own way 1), SDM took 524288, 79896 us
+  load 2: 524288 bytes in pieces result 0: s1@330 a2@614 c1@1246 a4@9481 e0@11008
+PASS pieces 524289: result 0 state 14, 2 calls (kernel's own way 2), SDM took 524289, 81487 us
+  load 3: 524289 bytes in pieces result 0: s1@488 a2@635 s2@921 a2@1039 c2@1716 a4@9605 e0@10255
+PASS pieces 1294336: result 0 state 14, 3 calls (kernel's own way 3), SDM took 1294336, 85809 us
+  load 4: 1294336 bytes in pieces result 0: s1@458 a2@582 s2@1287 a2@1386 s3@1770 a2@1897 c3@2015 a4@14374 e0@14941
+PASS pieces 2048000: result 0 state 14, 4 calls (kernel's own way 4), SDM took 2048000, 88351 us
+  load 5: 2048000 bytes in pieces result 0: s1@438 a2@545 s2@1144 a2@1230 s3@1750 a2@1809 s4@2430 a4@20425 e0@20965
+PASS pieces 2097152: result 0 state 14, 4 calls (kernel's own way 4), SDM took 2097152, 88380 us
+  load 6: 2097152 bytes in pieces result 0: s1@348 a2@443 s2@963 a2@1037 s3@1430 a2@1621 s4@2706 a4@20431 e0@21113
+PASS pieces 2158592: result 0 state 14, 5 calls (kernel's own way 5), SDM took 2158592, 95958 us
+  load 7: 2158592 bytes in pieces result 0: s1@433 a2@539 s2@1249 a2@1323 s3@1852 a2@1912 s4@3089 a4@19401 s5@20199 a2@20275 c5@20379 a4@26045 e0@26896
+PASS pieces 3932160: result 0 state 14, 8 calls (kernel's own way 8), SDM took 3932160, 108630 us
+  load 8: 3932160 bytes in pieces result 0: s1@1133 a2@1249 s2@1867 a2@2020 s3@3297 a2@3395 s4@4071 a4@20970 s5@22082 a2@22175 s6@22811 a2@22887 s7@23573 a2@23650 s8@24376 a4@38612 e0@39387
+PASS pieces 4161536: result 0 state 14, 8 calls (kernel's own way 8), SDM took 4161536, 109131 us
+  load 9: 4161536 bytes in pieces result 0: s1@461 a2@584 s2@1910 a2@2025 s3@2586 a2@2685 s4@3898 a4@19596 s5@20671 a2@20814 s6@21953 a2@22048 s7@23010 a2@23099 s8@23943 a4@39391 e0@40306
+PASS pieces 4194240: result 0 state 14, 8 calls (kernel's own way 8), SDM took 4194240, 112215 us
+  load 10: 4194240 bytes in pieces result 0: s1@1182 a2@1318 s2@1924 a2@2002 s3@2993 a2@3075 s4@3776 a4@21093 s5@22192 a2@22284 s6@22808 a2@22890 s7@23754 a2@23849 s8@26515 a4@40723 e0@41400
+PASS pieces 4194304: result 0 state 14, 8 calls (kernel's own way 8), SDM took 4194304, 109684 us
+  load 11: 4194304 bytes in pieces result 0: s1@493 a2@617 s2@1301 a2@1389 s3@1917 a2@2069 s4@2607 a4@18575 s5@20136 a2@20232 s6@20892 a2@21001 s7@21645 a2@21726 s8@22386 a4@37864 e0@38765
+PASS pieces 5000000: result 0 state 14, 10 calls (kernel's own way 10), SDM took 5000000, 123937 us
+  load 12: 5000000 bytes in pieces result 0: s1@429 a2@559 s2@1681 a2@1769 s3@2489 a2@2570 s4@3230 a4@18708 s5@19923 a2@20074 s6@20806 a2@20960 s7@22199 a2@22300 s8@22853 a4@39653 s9@41099 a2@41216 s10@42673 a2@42788 c10@42990 a4@52838 e0@54005
+PASS whole 100: result 0 state 14, 1 calls, SDM took 100, 81052 us
+  load 13: 100 bytes whole result 0: s1@39 a2@1107 c1@3171 a4@9152 e0@10003
+PASS whole 524288: result 0 state 14, 1 calls, SDM took 524288, 77438 us
+  load 14: 524288 bytes whole result 0: s1@357 a2@458 c1@1104 a4@9439 e0@9932
+PASS whole 524289: result 0 state 14, 1 calls, SDM took 524289, 79674 us
+  load 15: 524289 bytes whole result 0: s1@475 a2@596 c1@895 a4@9371 e0@9981
+PASS whole 1294336: result 0 state 14, 1 calls, SDM took 1294336, 83494 us
+  load 16: 1294336 bytes whole result 0: s1@822 a2@941 c1@1118 a4@15723 e0@16259
+PASS whole 2048000: result 0 state 14, 1 calls, SDM took 2048000, 92376 us
+  load 17: 2048000 bytes whole result 0: s1@1455 a2@1580 c1@2327 a4@21823 e0@23879
+PASS whole 2097152: result 0 state 14, 1 calls, SDM took 2097152, 91179 us
+  load 18: 2097152 bytes whole result 0: s1@1462 a2@1602 c1@1835 a4@22024 e0@23019
+PASS whole 2158592: result 0 state 14, 1 calls, SDM took 2158592, 93473 us
+  load 19: 2158592 bytes whole result 0: s1@2621 a2@2748 c1@2920 a4@23828 e0@24564
+PASS whole 3932160: result 0 state 14, 1 calls, SDM took 3932160, 103514 us
+  load 20: 3932160 bytes whole result 0: s1@3925 a2@4058 c1@4316 a4@34393 e0@35027
+PASS whole 4161536: result 0 state 14, 1 calls, SDM took 4161536, 105532 us
+  load 21: 4161536 bytes whole result 0: s1@3989 a2@4099 c1@4322 a4@37036 e0@37735
+PASS whole 4194240: result 0 state 14, 1 calls, SDM took 4194240, 107925 us
+  load 22: 4194240 bytes whole result 0: s1@3380 a2@3514 c1@3662 a4@36441 e0@37227
+PASS whole 4194304: result 0 state 14, 2 calls, SDM took 4194304, 113711 us
+  load 23: 4194304 bytes whole result 0: s1@3876 a2@3999 c1@4185 a4@38808 e0@39692
+PASS whole 5000000: result 0 state 14, 10 calls, SDM took 5000000, 118909 us
+  load 24: 5000000 bytes in pieces result 0: s1@441 a2@568 s2@1039 a2@1109 s3@1821 a2@1894 s4@2427 a4@19506 s5@20669 a2@20768 s6@21398 a2@21480 s7@22125 a2@22211 s8@22801 a4@39765 s9@40790 a2@40878 s10@41263 a2@41339 c10@41440 a4@51721 e0@52303
 PASS pause after 2 pieces: 0
-  load 25: 2048000 bytes in pieces result 0: s1@294 a2@375 s2@874 a2@936 p20000@22620 s3@22732 a2@22848 s4@24045 a4@35984 e0@36400
+  load 25: 2048000 bytes in pieces result 0: s1@960 a2@1076 s2@1731 a2@1826 p20000@23292 s3@23350 a2@23482 s4@25131 a4@38311 e0@38935
 PASS pause after 3 pieces: 0
-  load 26: 2048000 bytes in pieces result 0: s1@313 a2@410 s2@877 a2@999 s3@1787 a2@1846 p20000@23403 s4@23416 a4@34515 e0@35433
+  load 26: 2048000 bytes in pieces result 0: s1@727 a2@860 s2@1778 a2@2219 s3@3813 a2@3988 p20000@25224 s4@25236 a4@36878 e0@37468
 PASS pause before the claim: 0
-  load 27: 1294336 bytes in pieces result 0: s1@257 a2@384 s2@739 a2@797 s3@1359 a2@1422 p20000@22687 c3@22697 a4@28260 e0@29030
+  load 27: 1294336 bytes in pieces result 0: s1@428 a2@559 s2@1257 a2@1348 s3@2306 a2@2439 p20000@23934 c3@23950 a4@29254 e0@29819
 PASS pieces of 64 KiB: 0
-  load 28: 2027520 bytes in pieces result 0: s1@51 a2@137 s2@619 a2@691 s3@1130 a2@1182 s4@1483 a4@6586 s5@7420 a2@7481 s6@7998 a2@8057 s7@8410 a2@8460 s8@8707 a4@14203 s9@15102 a2@15162 s10@15318 a2@15384 s11@15872 a2@15929 s12@16036 a4@21949 s13@22471 a2@22534 s14@23635 a2@23700 s15@24136 a2@24186 s16@24483 a4@29923 s17@30367 a2@30415 s18@30520 a2@30565 s19@31455 a2@31515 s20@31892 a4@36886 s21@37397 a2@37449 s22@37580 a2@37622 s23@38069 a2@38117 s24@38410 a4@43677 s25@44126 a2@44176 s26@44288 a2@44342 s27@44729 a2@44777 s28@45128 a4@49750 s29@50274 a2@50321 s30@50457 a2@50501 s31@51241 a2@51296 c31@51368 a4@56288 e0@56889
+  load 28: 2027520 bytes in pieces result 0: s1@71 a2@183 s2@482 a2@606 s3@794 a2@851 s4@989 a4@7748 s5@8462 a2@8620 s6@8827 a2@8912 s7@9640 a2@9731 s8@9905 a4@14677 s9@15552 a2@15643 s10@15789 a2@15854 s11@16304 a2@16366 s12@16739 a4@22436 s13@23500 a2@23611 s14@23750 a2@23804 s15@24720 a2@24782 s16@24928 a4@30628 s17@32000 a2@32072 s18@32251 a2@32318 s19@32940 a2@33043 s20@33683 a4@38450 s21@39598 a2@39675 s22@39856 a2@39918 s23@40063 a2@40122 s24@40252 a4@48060 s25@48734 a2@48803 s26@49007 a2@49058 s27@49201 a2@49247 s28@49388 a4@59222 s29@59854 a2@59930 s30@60204 a2@60311 s31@60454 a2@60502 c31@60654 a4@66701 e0@67822
 PASS random pauses: 0 of 10 failed
-  load 38: 4194240 bytes in pieces result 0: p4078@5239 s1@5247 a2@5331 p8399@15160 s2@15168 a2@15260 p46@16574 s3@16607 a2@16671 p8390@26016 s4@26024 a4@36539 p7187@45369 s5@45377 a2@45449 p43@46945 s6@46954 a2@47033 p166@48534 s7@48541 a2@48663 p5124@55146 s8@55155 a4@65933 p8571@75424 e0@75434
+  load 38: 4194240 bytes in pieces result 0: p608@1397 s1@1406 a2@1488 p8046@10763 s2@10775 a2@10885 p8394@21209 s3@21220 a2@21393 p7094@30479 s4@30493 a4@41639 p1734@45777 s5@45788 a2@45882 p669@47912 s6@47923 a2@48016 p9904@59847 s7@59856 a2@59967 p7263@69197 s8@69205 a4@79899 p4755@86899 e0@86911
 PASS busy CPU 0, pieces: 0 of 10 failed
-  load 48: 2048000 bytes in pieces result 0: s1@608 a2@1410 s2@3747 a2@34904 s3@35923 a2@36016 s4@36745 a4@106167 e0@106703
+  load 48: 2048000 bytes in pieces result 0: s1@430 a2@1404 s2@2207 a2@2315 s3@2944 a2@3025 s4@3899 a4@73224 e0@74075
 PASS busy CPU 0, whole: 0 of 10 failed
-  load 58: 2048000 bytes whole result 0: s1@1250 a2@1359 c1@1497 a4@69461 e0@70038
+  load 58: 2048000 bytes whole result 0: s1@1673 a2@1844 c1@2520 a4@71178 e0@71911
 PASS fes_feed out: 0
 PASS kernel's way again: 0
 PASS fes_feed in again: 0
 PASS busy CPU 0, whole, an SDM that hangs when dry: 0 of 20 failed
-[   17.972963] fake service: buffer claim failed, status 0x1
-[   17.978839] fpga_manager fpga0: Error while writing image data to FPGA
-PASS a pause hangs it: result -14 after 2117953 us, state 11, hung Y
-  load 21: 2048000 bytes in pieces result -14: s1@537 a2@672 s2@1419 a2@1519 p40000@42854 s3@42912 a2@43372 s4@43758 a32@2048574 e0@2049336
-[   17.995035] fpga_manager fpga0: Error preparing FPGA for writing
+[   19.046695] fake service: buffer claim failed, status 0x1
+[   19.052002] fpga_manager fpga0: Error while writing image data to FPGA
+PASS a pause hangs it: result -14 after 2122723 us, state 11, hung Y
+  load 21: 2048000 bytes in pieces result -14: s1@359 a2@478 s2@1704 a2@1801 p40000@43787 s3@43866 a2@44036 s4@46084 a32@2049591 e0@2050293
+[   19.069784] fpga_manager fpga0: Error preparing FPGA for writing
 PASS then nothing is loaded: -5
 PASS and fes_feed stays: -11
-PASS reconfig-status: 4 7ff 0 0 in 102762 us, words 00000000 00000000 00000000 00000000 00000000 00000000
-PASS config-status: 4 7ff 0 0 in 103113 us, words 00000000 00000000 00000000 00000000 00000000 00000000
-PASS id: 4 7ff 0 0 in 101180 us, words 00000000 00000000 00000000 00000000 00000000 00000000
-PASS done: 4 0 0 0 in 256 us, words 00000000 00000000 00000000 00000000 00000000 00000000
-PASS claim: 1 0 0 0 in 33 us, words 00000000 00000000 00000000 00000000 00000000 00000000
+PASS reconfig-status: 4 7ff 0 0 in 104082 us, words 00000000 00000000 00000000 00000000 00000000 00000000
+PASS config-status: 4 7ff 0 0 in 101270 us, words 00000000 00000000 00000000 00000000 00000000 00000000
+PASS id: 4 7ff 0 0 in 104562 us, words 00000000 00000000 00000000 00000000 00000000 00000000
+PASS done: 4 0 0 0 in 198 us, words 00000000 00000000 00000000 00000000 00000000 00000000
+PASS claim: 1 0 0 0 in 39 us, words 00000000 00000000 00000000 00000000 00000000 00000000
   (ask=nonsense: -22)
 PASS a wrong question: -22
 PASS again: uncertain was 1
-[   18.417032] fpga_manager fpga0: Error preparing FPGA for writing
+[   19.490755] fpga_manager fpga0: Error preparing FPGA for writing
 PASS again while hung: START fails: -14
 PASS again: uncertain was 1
 PASS again when the SDM is back: 0
-  id: 0 0 1 0 in 170 us, words 4362c0dd 00000000 00000000 00000000 00000000 00000000
+  id: 0 0 1 0 in 1013 us, words 4362c0dd 00000000 00000000 00000000 00000000 00000000
+PASS a core file loaded without the kit's software: 0, SDM took 1294336
+  load 23: 1294336 bytes in pieces result 0: s1@265 a2@366 s2@1533 a2@1619 s3@1994 a2@2059 c3@2166 a4@14965 e0@15844
+  (load=/none.bin: -2)
+PASS a core file that isn't there: -2
+PASS and the usual way after it: 0
 PASS kernel's complaints: 0
-65 passed, 0 failed
-[   19.560477] reboot: Power down
+68 passed, 0 failed
+[   20.967582] reboot: Power down
