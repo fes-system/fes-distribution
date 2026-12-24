@@ -114,4 +114,14 @@ against the kit's own) and never part of an image.
 `feed/vm` plays it on an emulated board, with the boot firmware's own hand-over code (`bl31_part.inc`, word for word from TF-A)
 and a simple model of the FPGA's controller that can be told to hang when it runs dry. `result-20261224.txt` is what that gave.
 
+`feed/feed_proof.py` is the job for Powerboat's kit queue, for J8G only, and `feed/pairs.sh` its loop on the kit: it starts and
+stops a game that is there already, first with the whole core in one go while CPU 0 is busy (200 loads), then in pieces with the
+same busy CPU and with pauses in chosen places, until one load hangs or the list ends. After a hang it reads what the controller
+still tells, tries to bring it back with a new core, restarts the kit (or waits until somebody switches it off and on), and
+checks it against its restore record. It installs nothing. Its head has the command.
+
+`FES=<fes checkout> feed/rehearsal/run.sh` plays that job against a pretend kit. `HANG=n` lets the n-th late load hang (0: none),
+`REVIVE=0` leaves only the power switch, `GONE=1` takes the kit off the network, `REFUSE=n` lets the kit's software refuse a
+start, `NOMODULE=1` the kernel the driver, and `NOGAME=1` has no game: then nothing may be touched.
+
 `feed/rbfmap.py` shows what kind of data sits where in a core file.

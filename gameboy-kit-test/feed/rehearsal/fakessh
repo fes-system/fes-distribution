@@ -1,0 +1,9 @@
+#!/bin/bash
+# fakessh KIT [-i] COMMAND: runs a kit command here, with the kit's places under /tmp/fk/root
+R=/tmp/fk/root; shift; [ "$1" = -i ] && { shift; IN=1; }
+[ -e $R/off ] && exit 255
+places='s#/tmp/feed#/tmp/fk/root/tmp/feed#g; s#/sys/module/#/tmp/fk/root/sys/module/#g; s#/sys/class/net/eth0/address#/tmp/fk/root/mac#g; s#/sys/class/fpga#/tmp/fk/root/sys/class/fpga#g; s#/proc/\(version\|uptime\|sys\|modules\|mounts\)#/tmp/fk/root/proc/\1#g; s#/run/\(fes-de25\|fogcast\|mister\)#/tmp/fk/root/run/\1#g; s#/media/fat/fogcast/agent#/tmp/fk/root/media/fat/fogcast/agent#g; s#127.0.0.1:\(8787\|8182\)#127.0.0.1:28787#g; s#/dev/kmsg#/tmp/fk/root/proc/uptime#g'
+cmd=$(sed "$places" <<< "$1"); export PATH=/tmp/fk/bin:$PATH
+if [ -n "$IN" ]; then bash -c "$cmd"; rc=$?; [ -e $R/tmp/feed/pairs.sh ] && sed -i "s#/tmp/fk/root##g; $places" $R/tmp/feed/pairs.sh; else bash -c "$cmd" < /dev/null; rc=$?; fi
+case "$1" in *"/ask") [[ "$1" == echo* ]] && curl -sf -X POST http://127.0.0.1:28787/fake/ask > /dev/null;; *"/load") curl -sf -X POST http://127.0.0.1:28787/fake/load > /dev/null || rc=1;; esac
+exit $rc
