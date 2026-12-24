@@ -420,7 +420,7 @@ def main(test=feed_test, check=lambda: None, undo=lambda: None):
     try:
         if hashlib.sha256(ARGS.module.read_bytes()).hexdigest() != ARGS.sha256:
             raise Preflight("fes_feed.ko is another file")
-        before = preflight(ARGS.game)
+        before = preflight(*filter(None, [ARGS.game]))
         check()
         old = before["boot_id"]
     except (Exception, Stopped) as e:  # noqa: BLE001
@@ -458,7 +458,8 @@ def main(test=feed_test, check=lambda: None, undo=lambda: None):
             raise RuntimeError("fes_feed is still in the kernel after a restart")
         setup()
         clean = undone(undo)
-        pairs("after the restart, by the kernel", 2, {})
+        if ARGS.game:
+            pairs("after the restart, by the kernel", 2, {})
         clear()
     else:
         clean = tidy(undo)
@@ -473,12 +474,14 @@ def state(mutated):
     note("state.json", json.dumps({"kit": KIT_ID, "claimed": True, "mutated": mutated, "claim_token": TOKEN}))
 
 
-def arguments(text):
-    """The options that every job here has."""
+def arguments(text, game=True):
+    """The options that every job here has. With game=False the job brings its own game."""
     parser = argparse.ArgumentParser(description=text, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--run-dir", type=pathlib.Path, required=True)
     parser.add_argument("--fes", type=pathlib.Path, required=True, help="a checkout of fes, for its restore check")
-    parser.add_argument("--game", required=True, help="the ID of a game that is on the kit")
+    if game:
+        parser.add_argument("--game", required=True, help="the ID of a game that is on the kit")
+    parser.set_defaults(game="")
     parser.add_argument("--silent-limit", type=int, default=60, help="end the test when the core stayed silent more often than this")
     return parser
 

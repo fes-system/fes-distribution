@@ -4,13 +4,13 @@
 It runs on Powerboat inside the kit queue, on J8G, in the frame of feed_proof.py (its checks before, its driver, its restore check):
 
     de25_pool.py --owner NAME --kit J8G --needs-video no --quiet --wait --run -- \\
-        python3 -B clock_proof.py --run-dir DIR --fes CHECKOUT --module fes_feed.ko --sha256 SUM --game ID --old PACKAGE_ID \\
-        --package a=A.fcore --package b=B.fcore --rounds "old 5, a 15, b 15, old 5, a 15, b 15" [--must b]
+        python3 -B clock_proof.py --run-dir DIR --fes CHECKOUT --module fes_feed.ko --sha256 SUM \\
+        --package old=OLD.fcore --package a=A.fcore --rounds "old 5, a 15, old 5, a 15" [--must a]
 
-The game is a test cartridge of ours that an earlier job left on the kit, with the core's old package, which is called "old" here. The
-job brings the other packages into the kit's own store, moves the game's entry to them and back, and takes them out again. Rounds take
-turns, so that all packages see the same kit. Meanwhile fes_feed hands every core over whole, because the kernel's own way can hang
-the FPGA (fes issue 96).
+The job brings all it needs into the kit's own store and takes it out again: the packages, and our Color test cartridge as a game of
+its own, whose entry goes from package to package. Only the cartridge's file, 128 KB, stays there as unused media until somebody runs
+the kit's own clean-up. Rounds take turns, so that all packages see the same kit. Meanwhile fes_feed hands every core over whole,
+because the kernel's own way can hang the FPGA (fes issue 96).
 
 A start ends in one of these ways:
 
@@ -23,6 +23,7 @@ words.txt has what a package that reports its clocks (pll_words.py) said in each
 start of that package runs.
 """
 import csv
+import hashlib
 import json
 import pathlib
 import re
@@ -31,41 +32,68 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 import feed_proof as job  # noqa: E402
+import leftovers  # noqa: E402
+import mkcart  # noqa: E402
 import pll_words  # noqa: E402
 import read_cart  # noqa: E402
 
 FPS = 59.7275
 MARK = rb"\n=== (\S+) ===\n"
 WAYS = ("runs", "silent", "stands still", "odd")
+TITLE, CART = "FES Clock Test", mkcart.make(1, 8, 16, 4, "FES GBC TEST")[0]
+CART_ID = hashlib.sha256(CART).hexdigest()
 
 
 def on_kit():
-    return {"entry": job.own(f"library/core-entries/{ARGS.game}"), "packages": sorted(p["package_id"] for p in job.own("core-packages")["packages"])}
-
-
-def move(package):
-    """The game's entry starts this package from now on."""
-    now = job.own(f"library/core-entries/{ARGS.game}")["package_id"]
-    if now != package:
-        job.own(f"library/core-entries/{ARGS.game}", "PUT", {"package_id": package, "expected_package_id": now})
+    """What there is of the kinds of things that this job brings."""
+    target = job.own("target/core-packages")
+    return {"entries": sorted(x["game_id"] for x in job.own("library/core-entries")["entries"]), "packages": sorted(x["package_id"] for x in target["packages"]),
+            "selections": target["selections"], "saves": sorted(job.kit(f"ls -A {leftovers.SAVES} 2>/dev/null || true").split())}
 
 
 def check():
-    """Reads only: the game must have the old package, and none of the others may be on the kit."""
+    """Reads only: none of the packages may be on the kit, so that what uses one of them later is ours."""
     BEFORE.update(on_kit())
-    if BEFORE["entry"]["package_id"] != ARGS.old or set(NEW.values()) & set(BEFORE["packages"]):
-        raise job.Preflight(f"the packages are not as expected: {json.dumps(BEFORE)[:900]}")
-    job.note("packages-before.json", json.dumps(BEFORE, indent=1))
+    job.note("kit-before.json", json.dumps(BEFORE, indent=1))
+    if there := set(PACKAGES.values()) & set(BEFORE["packages"]):
+        raise job.Preflight(f"on the kit already: {sorted(there)}")
+
+
+def bring():
+    """The packages, the cartridge, and an entry for it. Returns the entry's ID."""
+    for name, file in ARGS.package:
+        job.kit("cat > /tmp/feed/new.fcore", data=file.read_bytes(), timeout=120)
+        if (got := job.own("core-packages", file="/tmp/feed/new.fcore")["package_id"]) != PACKAGES[name]:
+            raise RuntimeError(f"the kit calls the package {name} {got}")
+        job.say(f"the kit has {name}, {PACKAGES[name]}")
+    job.kit("cat > /tmp/feed/cart", data=CART)
+    if (got := job.own("core-media", file="/tmp/feed/cart")["media_id"]) != CART_ID:
+        raise RuntimeError(f"the kit calls the cartridge {got}")
+    entry = job.own("library/core-entries", "POST", {"title": TITLE, "package_id": PACKAGES[ROUNDS[0][0]], "media": [{"unit": 0, "role": "blob", "media_id": CART_ID, "name": TITLE + ".gbc"}]})
+    job.say(f"the kit has the game {entry['game_id']}")
+    return entry["game_id"]
+
+
+def move(game, package):
+    """The game's entry starts this package from now on."""
+    now = job.own(f"library/core-entries/{game}")["package_id"]
+    if now != package:
+        job.own(f"library/core-entries/{game}", "PUT", {"package_id": package, "expected_package_id": now})
 
 
 def put_back():
-    move(ARGS.old)
-    for package in set(NEW.values()) & set(on_kit()["packages"]):
+    """Takes away the game with its save, and the packages."""
+    for entry in job.own("library/core-entries")["entries"]:
+        if entry["package_id"] in PACKAGES.values():
+            job.own(f"library/core-entries/{entry['game_id']}", "DELETE")
+            save = f"{leftovers.SAVES}/{leftovers.save(entry['game_id'], CART_ID)}"
+            job.kit(f"[ ! -d {save} ] || {{ rm -f {save}/record.bin && rmdir {save} && sync; }}")
+    for package in set(PACKAGES.values()) & set(on_kit()["packages"]):
         job.own(f"target/core-packages/{package}", "DELETE")
     now = on_kit()
     if now != BEFORE:
         raise RuntimeError(f"before {json.dumps(BEFORE)}, now {json.dumps(now)}")
-    job.say("the game has its old package again, and the others are off the kit")
+    job.say("the game, its save and the packages are off the kit")
 
 
 def pictures(folder, start, package, times):
@@ -127,20 +155,15 @@ def clock():
     try:
         job.driver()
         job.settings({"whole": 1})
-        for name, file in FILES.items():
-            job.kit("cat > /tmp/feed/new.fcore", data=file.read_bytes(), timeout=120)
-            if (got := job.own("core-packages", file="/tmp/feed/new.fcore")["package_id"]) != NEW[name]:
-                raise RuntimeError(f"the kit calls the package {name} {got}")
-            job.say(f"the kit has {name}, {NEW[name]}")
+        game = bring()
         for n, (name, starts) in enumerate(ROUNDS, 1):
-            package = NEW.get(name, ARGS.old)
-            move(package)
+            move(game, PACKAGES[name])
             job.LOOKS.clear()
             phase = f"{n} {name}"
             try:
-                job.pairs(phase, starts, {"whole": 1}, "look")
+                job.pairs(phase, starts, {"whole": 1}, "look", game)
             finally:
-                job.tried("the pictures", look, phase, name, package)
+                job.tried("the pictures", look, phase, name, PACKAGES[name])
     finally:
         result()
 
@@ -151,14 +174,13 @@ def named(text):
 
 
 if __name__ == "__main__":
-    options = job.feeding(job.arguments(__doc__))
-    options.add_argument("--old", required=True, help="the ID of the package that the game has on the kit")
-    options.add_argument("--package", type=named, action="append", required=True, help="NAME=FILE: another package, the file named after its ID; can come several times")
-    options.add_argument("--rounds", required=True, help="which package is started how often, in this order: \"old 5, NAME 15, ...\"")
+    options = job.feeding(job.arguments(__doc__, game=False))
+    options.add_argument("--package", type=named, action="append", required=True, help="NAME=FILE: a package, the file named after its ID; can come several times")
+    options.add_argument("--rounds", required=True, help="which package is started how often, in this order: \"NAME 5, OTHER 15, ...\"")
     options.add_argument("--must", help="the package that must run in every start")
     ARGS = options.parse_args()
-    FILES, ROUNDS = dict(ARGS.package), [(x.split()[0], int(x.split()[1])) for x in ARGS.rounds.split(",")]
-    OUT, NEW, BEFORE, STARTS = ARGS.run_dir.resolve(), {name: file.stem for name, file in FILES.items()}, {}, []
-    if unknown := {*dict(ROUNDS), ARGS.must or "old"} - {"old", *NEW} or {str(x) for x in FILES.values() if not x.is_file()}:
+    PACKAGES, ROUNDS = {name: file.stem for name, file in ARGS.package}, [(x.split()[0], int(x.split()[1])) for x in ARGS.rounds.split(",")]
+    OUT, BEFORE, STARTS = ARGS.run_dir.resolve(), {}, []
+    if unknown := {*dict(ROUNDS), *filter(None, [ARGS.must])} - {*PACKAGES} or {str(x) for _, x in ARGS.package if not x.is_file()}:
         options.error(f"no such package: {sorted(unknown)}")
     job.run(ARGS, test=clock, check=check, undo=put_back)

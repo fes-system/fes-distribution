@@ -40,9 +40,9 @@ CARTS = {GREY: hashlib.sha256(mkcart.make(0, 8, 4, 3, "FES GB TEST")[0]).hexdige
          COLOUR: hashlib.sha256(mkcart.make(1, 8, 16, 4, "FES GBC TEST")[0]).hexdigest()}
 
 
-def save(game):
+def save(game, cart):
     """The folder in which the kit's runtime keeps this game's save: MediaDataNamespace() in libmister-runtime."""
-    return hashlib.sha256("\0".join(["fes-media-data-v1", ME, game, "0", CARTS[game]]).encode()).hexdigest()
+    return hashlib.sha256("\0".join(["fes-media-data-v1", ME, game, "0", cart]).encode()).hexdigest()
 
 
 def info():
@@ -69,7 +69,7 @@ def on_kit():
 def ours(now):
     """The part of all that which is ours, and what is wrong with it."""
     entries = {k: v for k, v in now["entries"].items() if k in CARTS}
-    mine = {"entries": entries, "saves": {k: v for k, v in now["saves"].items() if k in map(save, CARTS)}, "selections": {k: v for k, v in now["selections"].items() if k == ME},
+    mine = {"entries": entries, "saves": {k: v for k, v in now["saves"].items() if k in map(save, CARTS, CARTS.values())}, "selections": {k: v for k, v in now["selections"].items() if k == ME},
             "packages": [x for x in now["packages"] if x == PACKAGE], "libraries": [x for x in now["libraries"] if x["root"].startswith(GAMES + "/")], "games": now["games"], "info": now["info"]}
     wrong = [f"{k} has another package or cartridge" for k, v in entries.items() if v["package_id"] != PACKAGE or [x["media_id"] for x in v["media"]] != [CARTS[k]]]
     wrong += [f"{k} has our package" for k, v in now["entries"].items() if k not in CARTS and v.get("package_id") == PACKAGE]

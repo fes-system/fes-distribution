@@ -1,7 +1,7 @@
 """fakekit.py: a pretend J8G for feed_proof.py: the kit's own host and agent on port 28787, and fes_feed's files under /tmp/fk/root.
 HANG=n: the n-th load in pieces that comes late hangs (0: none). REVIVE=0: only the power switch helps. GONE=1: the kit is off the network after the hang. REFUSE=n: the host refuses the start after n loads.
 NOGAME=1: the game is not there. SILENT=5,9: at these starts the FPGA takes the core, but the core stays silent, and the Menu is loaded again.
-For clock_proof.py: SLOW=n: the n-th start runs at half speed. STILL=n: it never gets past a picture that isn't the cartridge's. KEEPS=1: the new packages can't be taken out again. Every package but the old one reports its clocks.
+For clock_proof.py: SLOW=n: the n-th start runs at half speed. STILL=n: it never gets past a picture that isn't the cartridge's. Every package but "old" reports its clocks. What its host keeps is in fakestore.py.
 For kernel_proof.py (JOB=kernel) it starts through fakeboot.py. NOTREADY=1: its software does not come up on the new kernel. PIECES=n: the new kernel sends a core in n pieces. SAME=1: the software takes a kernel that its record does not name. ODD=1: the new kernel complains about something, ODD=mild: about something harmless. UPDATE=x: an OS image waits for the next start."""
 import hashlib, http.server, json, os, pathlib, random, shutil, struct, subprocess, sys, threading, time, uuid, zlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
@@ -10,8 +10,8 @@ R = pathlib.Path("/tmp/fk/root"); P = R / "sys/module/fes_feed/parameters"; HANG
 KERNEL = os.environ.get("JOB") == "kernel"; NOTES = {x: f"{x} kernel\n" for x in ("old", "new")}
 if KERNEL: import fakeboot
 STORE = None
-if os.environ.get("JOB") == "leftovers": import fakestore as STORE
-K = {"kernel": "old", "up": 0, "state": "idle", "late": 0, "hung": False, "uncertain": False, "loads": 0, "starts": 0, "on": True, "boot": str(uuid.uuid4()), "entry": "0d" * 32, "packages": ["0d" * 32, "aa" * 32], "since": 0, "runs": None, "said": []}
+if os.environ.get("JOB") in ("leftovers", "clock"): import fakestore as STORE
+K = {"kernel": "old", "up": 0, "state": "idle", "late": 0, "hung": False, "uncertain": False, "loads": 0, "starts": 0, "on": True, "boot": str(uuid.uuid4()), "since": 0, "runs": None, "said": []}
 def uptime(): return float((R / "proc/uptime").read_text().split()[0])
 def screen():
     """The test cartridge's screen as a picture: it counts its frames since the start."""
@@ -52,7 +52,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def log_message(s, *a): pass
     def store(s, body=b""):
         """The request answered by the pretend store, if there is one and it knows the call."""
-        found = STORE and s.path.startswith("/api/v1/") and STORE.answer(s.command, s.path, json.loads(body or b"null"))
+        found = STORE and s.path.startswith("/api/v1/") and STORE.answer(s.command, s.path, body or None)
         if found and found[0] == 204: s.send_response(204); s.end_headers()
         elif found: s.out(*found)
         return found
@@ -64,8 +64,6 @@ class H(http.server.BaseHTTPRequestHandler):
         elif p == "/api/v1/session": s.out(200, {"id": "a", "state": K["state"]})
         elif p.startswith("/api/v1/games/"): s.out(*((404, {"error": {"code": "ROM_NOT_FOUND"}}) if os.environ.get("NOGAME") else (200, {"id": p.split("/")[-1], "title": "FES Grey Test"})))
         elif p == "/v1/health": s.out(200, {"target_id": "e2a51a4f-bae2-4041-a4e4-51f6774d4e45", "ready": bool(K["up"]), "boot_id": K["boot"], "artifacts": {"image_sha256": "ab" * 32}, "software": {"active_bundle": "05783db8"}, "api_version": "1"})
-        elif p.startswith("/api/v1/library/core-entries/"): s.out(200, {"game_id": p.split("/")[-1], "core_id": "mister.gameboy", "package_id": K["entry"]})
-        elif p == "/api/v1/core-packages": s.out(200, {"packages": [{"package_id": x, "entries": []} for x in K["packages"]]})
         elif p.startswith("/api/v1/session/frame"):
             b = screen(); s.send_response(200); s.send_header("Content-Length", str(len(b))); s.send_header("X-FES-Package-ID", K["runs"] or ""); s.end_headers(); s.wfile.write(b)
         elif p == "/v1/status": s.out(200, {"state": "idle"})
@@ -79,24 +77,14 @@ class H(http.server.BaseHTTPRequestHandler):
         while K["on"] and K["up"] and K["boot"] == boot: s.wfile.write(b"10000\r\n" + bytes(65536) + b"\r\n"); time.sleep(0.1)
         s.wfile.write(b"10000\r\n" + bytes(1000)); s.close_connection = True  # it ends in the middle of a picture
     def do_PUT(s):
-        body = s.rfile.read(int(s.headers["Content-Length"]))
-        if s.store(body): return
-        b = json.loads(body)
-        if b["expected_package_id"] != K["entry"] or b["package_id"] not in K["packages"]: s.out(409, {"error": {"code": "STALE_REVISION"}}); return
-        K["entry"] = b["package_id"]; s.out(200, {"package_id": K["entry"]})
-    def do_PATCH(s): s.store(s.rfile.read(int(s.headers["Content-Length"])))
-    def do_DELETE(s):
-        if s.store(s.rfile.read(int(s.headers.get("Content-Length", 0)))): return
-        p = s.path.split("/")[-1]
-        if p == K["entry"] or p not in K["packages"] or os.environ.get("KEEPS"): s.out(409, {"error": {"code": "BUSY"}}); return
-        K["packages"].remove(p); s.send_response(204); s.end_headers()
+        s.store(s.rfile.read(int(s.headers.get("Content-Length", 0))))
+    do_PATCH = do_DELETE = do_PUT
     def do_POST(s):
         body = s.rfile.read(int(s.headers.get("Content-Length", 0))); p = s.path; time.sleep(0.01)
-        if p == "/api/v1/core-packages": new = hashlib.sha256(body).hexdigest(); K["packages"].append(new); s.out(201, {"package_id": new}); return
+        if s.store(body): return
         if p.endswith("/launch") and K["loads"] == int(os.environ.get("REFUSE", "-1")): s.out(409, {"error": {"code": "BUSY"}}); return
-        reports = K["entry"] != "0d" * 32
         if p.endswith("/launch"):
-            K["starts"] += 1; K["since"] = uptime(); K["runs"] = K["entry"]
+            K["starts"] += 1; K["since"] = uptime(); K["runs"] = STORE.started(json.loads(body)["game_id"]) if STORE else ""; reports = STORE and K["runs"] != os.environ["OLD"]
             if reports and str(K["starts"]) not in os.environ.get("SILENT", "").split(","): K["said"] += ["P=05667c25", "P=20bf0402", "P=40000105"]
             (R / "run/mister-runtime.events.json").write_text(json.dumps({"events": [{"kind": "core.uart", "detail": {"line": x, "overflow": False}} for x in K["said"]]}))
         if p.endswith("/launch") and str(K["starts"]) in os.environ.get("SILENT", "").split(","):

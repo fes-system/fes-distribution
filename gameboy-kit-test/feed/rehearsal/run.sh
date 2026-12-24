@@ -16,6 +16,7 @@ echo "script" > $B/boot.scr.uimg; for f in Image splash.rbf u-boot.itb FES/LINUX
 ln -s $F/scripts/de25_restore.py /tmp/fk/fes/scripts/; ln -s $F/scripts/powerboat/de25_boot_rerecord.py /tmp/fk/fes/scripts/powerboat/; cp $H/stub_owner.py /tmp/fk/fes/scripts/de25_owner_image.py; cp $H/stub_serial.py /tmp/fk/fes/scripts/de25_serial_recovery.py
 echo '{"version":1,"generation":7,"selected":"05783db8","receipts":{},"active_bundle":"05783db8","base_identity":"base"}' > /tmp/fk/root/software.json; printf '{"payload":{"format":1,"good":"%s","previous":"","pending":"%s","boot_id":"","trial_image":"","confirmed_image":""},"sha256":""}\n' abab $UPDATE > $B/fogcast/releases/state.json
 printf '{"kernel": "6.12.11-fes-de25-owner", "kernel_image_sha256": "%s", "kernel_notes_sha256": "%s", "kernel_producer": "%040d", "image_producer": "%040d", "base_producer": "%040d"}\n' $(sha256sum < $B/Image | cut -d' ' -f1) $(echo "old kernel" | sha256sum | cut -d' ' -f1) 2 2 2 > /tmp/fk/record-old.json
+package() { echo "core $1" | sha256sum | cut -d' ' -f1; }; for x in old a b; do echo "core $x" > /tmp/fk/$(package $x).fcore; done; export OLD=$(package old)
 python3 -B $H/fakekit.py & trap "kill $!; pkill -f '[t]ail -n .1 -f /tmp/fk/root/kmsg'" EXIT; sleep 1; echo module > /tmp/fk/fes_feed.ko
 python3 - > /tmp/fk/record.json <<'PY'
 import hashlib, json, os, subprocess, re, pathlib
@@ -28,8 +29,8 @@ ARGS=(--run-dir /tmp/fk/run --fes /tmp/fk/fes --game fpga-grey) MODULE=(--module
 case "$JOB" in
 leftovers) RUN=($H/../leftovers.py "${ARGS[@]}" ${LOOK:+--look});;
 kernel) RUN=($H/kernel.py "${ARGS[@]}" --kernel /tmp/fk/kernel --starts "${STARTS:-4}");;
-clock) RUN=($H/../clock_proof.py "${ARGS[@]}" "${MODULE[@]}" --old ${OLD:-$(printf '0d%.0s' {1..32})} --rounds "${ROUNDS:-old 2, a 3, b 2, a 1}" ${MUST:+--must $MUST})
-	for x in a b; do echo "core $x" > /tmp/fk/new; new=$(sha256sum < /tmp/fk/new | cut -d' ' -f1); mv /tmp/fk/new /tmp/fk/$new.fcore; RUN+=(--package $x=/tmp/fk/$new.fcore); done;;
+clock) RUN=($H/../clock_proof.py --run-dir /tmp/fk/run --fes /tmp/fk/fes "${MODULE[@]}" ${LIMIT:+--silent-limit $LIMIT} --rounds "${ROUNDS:-old 2, a 3, b 2, a 1}" ${MUST:+--must $MUST})
+	for x in old a b; do RUN+=(--package $x=/tmp/fk/$(package $x).fcore); done;;
 *) RUN=($H/../feed_proof.py "${ARGS[@]}" "${MODULE[@]}"); [ -z "$ONLY" ] || RUN+=(--only "$ONLY");;
 esac
 python3 -B "${RUN[@]}" & P=$!
