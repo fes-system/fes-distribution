@@ -16,8 +16,9 @@ The kit's software loads a core only on the kernel that its image names: /usr/sh
 /sys/kernel/notes. A card with the new kernel has an image that names it. Here the kit keeps its image, so its software must refuse
 the new kernel at first. Then the new kernel's record goes over that one file, in memory, and the software starts again.
 
-It has to come up while the network video page is open, and every core has to reach the FPGA in one piece. In the end the kit starts
-with its own kernel again, the file is deleted, and the kit must be as it was.
+It has to come up while the network video page is open, and every core has to reach the FPGA in one piece: half of the starts on a
+quiet kit, the other half with eight ordinary programs that never sleep. In the end the kit starts with its own kernel again, the
+file is deleted, and the kit must be as it was. What only the new kernel complains about is listed; some of it makes the test fail.
 """
 import datetime
 import fcntl
@@ -27,6 +28,7 @@ import pathlib
 import re
 import select
 import sys
+import termios
 import threading
 import time
 import urllib.error
@@ -46,18 +48,45 @@ START_FILES = f"Image {DTB} boot.scr.uimg splash.rbf u-boot.itb FES/LINUX.ITB FE
 # The boot script of J8G's card, whose steps start() types.
 SCRIPT = "b38747a4b43abcc04d84b8f46ea514594e9cc59c8188633e4d24ba36da3728ef"
 MARK = "fes: from here on each load counts"
-NEW, OLD, BEFORE, SEEN, DONE = {}, {}, {}, [], threading.Event()
+# What a healthy kernel does not say. A person has to look at any other complaint that only the new one has.
+SERIOUS = re.compile(r"bug:|warning:|oops|call trace|stall|hung|panic|claim failed|smmu.*(event|fault)|stratix10|fpga", re.I)
+NEW, OLD, BEFORE, SEEN, COMPLAINTS, DONE = {}, {}, {}, [], set(), threading.Event()
+
+
+def held(lock):
+    """Does the kit queue hold this lock for the job, that is, one of its parents? The job itself would do too."""
+    inode, pid, ours = lock.stat().st_ino, os.getpid(), set()
+    while pid > 1:
+        ours.add(pid)
+        pid = int(pathlib.Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[1])
+    locks = (x.split() for x in pathlib.Path("/proc/locks").read_text().splitlines())
+    return any(x[1] == "FLOCK" and x[5].endswith(f":{inode}") and int(x[4]) in ours for x in locks)
+
+
+def users(fd):
+    """Other programs that have this console open, as far as this user may see them."""
+    name, found = os.readlink(f"/proc/self/fd/{fd}"), set()
+    for link in pathlib.Path("/proc").glob("[0-9]*/fd/*"):
+        try:
+            if os.readlink(link) == name:
+                found.add(int(link.parts[2]))
+        except OSError:
+            pass
+    return found - {os.getpid()}
 
 
 class Console:
     """The kit's serial console. All of it goes to serial.txt with the time, and wait() looks for a word in it."""
 
     def __init__(self):
-        self.lock = UART_LOCK.open("a")
-        fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if not held(UART_LOCK):
+            raise job.Preflight(f"the kit queue does not hold {UART_LOCK} for this job")
         self.tool = job.load_tool(ARGS.fes / "scripts/de25_serial_recovery.py")
         self.fd, _ = self.tool.open_j8g(writable=True)  # it refuses every port but J8G's
-        self.text, self.more = b"", threading.Condition()
+        if others := users(self.fd):
+            raise job.Preflight(f"other programs have the serial console open: {sorted(others)}")
+        fcntl.ioctl(self.fd, termios.TIOCEXCL)  # and nobody else gets it until this job ends
+        self.text, self.more, self.heard = b"", threading.Condition(), time.time()
         threading.Thread(target=self.listen, daemon=True).start()
 
     def listen(self):
@@ -78,6 +107,7 @@ class Console:
                     fresh = line.endswith(b"\n")
                 with self.more:
                     self.text += data
+                    self.heard = time.time()
                     self.more.notify_all()
 
     def wait(self, pattern, since, limit):
@@ -98,7 +128,8 @@ class Console:
             self.wait(re.escape(part.encode()), since, 5)
         since = len(self.text)
         os.write(self.fd, b"\r")
-        answer = self.text[since:self.wait(PROMPT, since, limit)[0]].decode(errors="replace").strip()
+        end = self.wait(PROMPT, since, limit)[0]  # first, because self.text is another object afterwards
+        answer = self.text[since:end].decode(errors="replace").strip()
         job.say(f"U-Boot: {line[:80]}: {answer[-200:]!r}")
         return answer
 
@@ -156,6 +187,10 @@ def check():
     job.note("record-new.json", json.dumps(NEW, indent=1))
     if kernel() != OLD["kernel_notes_sha256"]:
         raise job.Preflight("the kit's own record does not name the kernel that runs")
+    # The software gives up a start that fails without writing anything down, but only when no update is under way.
+    state = json.loads(job.kit("/usr/sbin/fes-kit-software status")), json.loads(job.kit("cat /media/fat/fogcast/releases/state.json"))["payload"]
+    if busy := {k: x[k] for x in state for k in ("pending", "unreleased", "trial_image") if x.get(k)}:
+        raise job.Preflight(f"an update is under way on the kit: {json.dumps(busy)[:500]}")
     BEFORE["files"] = job.note("start-files.txt", start_files())
     sums = {name: found for found, name in (x.split() for x in BEFORE["files"].splitlines())}
     wanted = {"Image": OLD["kernel_image_sha256"], DTB: tree, "boot.scr.uimg": SCRIPT}
@@ -235,6 +270,9 @@ def start(console, image):
     if not runs(NEW["kernel_notes_sha256"], 300):
         raise RuntimeError("the kit is not on the network with the new kernel after 5 minutes")
     job.say(f"the kit is on the network with the new kernel, {job.kit('cat /proc/uptime').split()[0]} s after its start")
+    facts = job.note("kernel-new.txt", job.kit("cat /proc/version /proc/cmdline; sha256sum /sys/kernel/notes; head -3 /proc/meminfo; cat /sys/class/fpga_manager/fpga0/name; dmesg | grep -i -e stratix10 -e fpga -e svc || true"))
+    if "Stratix10 SOC FPGA Manager" not in facts:
+        raise RuntimeError("the new kernel has no FPGA manager: did its buffers get their memory?")
 
 
 def name_kernel():
@@ -244,12 +282,22 @@ def name_kernel():
         time.sleep(3)
     job.note("software-refuses.txt", log)
     job.say(f"the kit's software refuses the kernel that its image does not name: {refused}")
-    job.kit("cat > /run/fes-record.json", data=(json.dumps(NEW, indent=2, sort_keys=True) + "\n").encode())
+    job.kit("cat > /run/fes-record.json && chmod 644 /run/fes-record.json", data=(json.dumps(NEW, indent=2, sort_keys=True) + "\n").encode())
     job.kit(f"mount -o bind /run/fes-record.json {RECORD}")
     if json.loads(job.kit(f"cat {RECORD}")) != NEW:
         raise RuntimeError("the kit does not have the new record")
     job.kit("/etc/init.d/S40fes-kit-software restart", timeout=240)
     return refused
+
+
+def busy(on):
+    """Eight ordinary programs that never sleep, two for each CPU. That is what kept the old kernel's pieces waiting."""
+    if on:
+        # Programs of their own: a mere part of this shell would keep its connection open.
+        job.kit("for i in 1 2 3 4 5 6 7 8; do sh -c \"trap '' HUP; while :; do :; done\" < /dev/null > /dev/null 2>&1 & echo $! >> /tmp/feed/busy.pids; done")
+        job.say("busy programs on the kit: " + job.kit("for p in $(cat /tmp/feed/busy.pids); do kill -0 $p && echo $p; done | wc -l").strip())
+    else:
+        job.kit("kill $(cat /tmp/feed/busy.pids); rm /tmp/feed/busy.pids")
 
 
 def look():
@@ -258,19 +306,25 @@ def look():
     job.wait_ready()
     job.say("the kit's software is ready on the new kernel")
     (OUT / "launcher.png").write_bytes(job.kit(f"curl -sS -m 20 '{job.OWN}/session/frame?source=display&format=png'", binary=True))
-    fresh = errors(job.note("dmesg-new.txt", job.kit("dmesg"))) - BEFORE["errors"]
-    job.say(f"complaints of the new kernel that the old one does not have: {sorted(fresh) or 'none'}")
+    COMPLAINTS.update(errors(job.note("dmesg-new.txt", job.kit("dmesg"))))
     job.setup()
     job.kit(f"mkdir -p /tmp/feed/debug && mount -t debugfs none /tmp/feed/debug && echo 'func svc_pa_to_va +p' > /tmp/feed/debug/dynamic_debug/control; echo '{MARK}' > /dev/kmsg")
     for game in filter(None, (ARGS.game, ARGS.second)):
-        job.pairs(f"new kernel, {game}", ARGS.starts, {}, game=game)
+        job.pairs(f"new kernel, {game}", ARGS.starts - ARGS.starts // 2, {}, game=game)
+        busy(True)
+        job.pairs(f"new kernel, busy kit, {game}", ARGS.starts // 2, {}, game=game)
+        busy(False)
     time.sleep(3)
-    loads = (OUT / "kmsg.txt").read_text(errors="replace").split(MARK, 1)[1].split("writing fes-runtime-core.rbf to")[1:]
-    pieces = [x.count("claim back P-addr") for x in loads]
+    COMPLAINTS.update(errors(job.note("dmesg-after.txt", job.kit("dmesg"))))
+    loads = []  # for each the time of its start, then of each piece that came back
+    for when, what in re.findall(r"^\d+,\d+,(\d+),[^;]*;.*?(writing fes-runtime-core\.rbf to|claim back P-addr)", (OUT / "kmsg.txt").read_text(errors="replace").split(MARK, 1)[1], re.M):
+        if what.startswith("writing"):
+            loads.append([])
+        loads[-1].append(int(when) / 1000)
     wanted = sum(job.COUNT.values()) + sum(job.SILENT.values())  # a silent start loads the Menu twice, not once
-    after = errors(job.note("dmesg-after.txt", job.kit("dmesg"))) - BEFORE["errors"] - fresh
-    job.say(f"{len(loads)} loads of {wanted}, in {sorted(set(pieces))} pieces; new complaints meanwhile: {sorted(after) or 'none'}")
-    return refused and len(loads) == wanted and set(pieces) == {1} and not fresh and not after
+    pieces, took = sorted({len(x) - 1 for x in loads}), sorted(x[-1] - x[0] for x in loads)
+    job.say(f"{len(loads)} loads of {wanted}, in {pieces} pieces; the last piece came back {took[0]:.0f} to {took[-1]:.0f} ms after the start of its load")
+    return refused and len(loads) == wanted and pieces == [1]
 
 
 def back(console):
@@ -278,6 +332,9 @@ def back(console):
     ways = [("the kit's own restart", lambda: kernel() == NEW["kernel_notes_sha256"], lambda: job.kit("reboot", timeout=30)),
             ("U-Boot's reset", console.at_prompt, console.reset),
             ("the restart key of the serial console", lambda: True, lambda: console.tool.sysrq_reboot(console.fd))]
+    # A start that is under way comes first: until the kit is on the network, U-Boot waits, or the console is silent for 90 s.
+    while not kernel() and not console.at_prompt() and time.time() - console.heard < 90:
+        time.sleep(3)
     if kernel() == OLD["kernel_notes_sha256"]:
         return True
     for what, fits, do in ways:
@@ -328,6 +385,9 @@ def main():
         return 1
     job.say("the kit is back with its own kernel")
     clean = job.undone(take_away)
+    fresh = sorted(COMPLAINTS - BEFORE["errors"] - errors(job.note("dmesg-back.txt", job.kit("dmesg"))))
+    job.say(f"complaints that only the new kernel has: {json.dumps(fresh)}")
+    passed = passed and not any(SERIOUS.search(x) for x in fresh)
     job.wait_ready()
     ok = job.verify(before, True)
     job.note("verdict.json", json.dumps({"kit": job.KIT_ID, "serial": job.SERIAL, "claim_token": job.TOKEN, "restore_verified": ok, "loads": job.COUNT, "silent": job.SILENT, "passed": passed}, indent=1))

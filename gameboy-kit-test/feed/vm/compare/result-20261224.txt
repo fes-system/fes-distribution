@@ -1,52 +1,127 @@
-The kernel's FPGA driver before (old) and after (new) fes PR 1070, 24 December 2026: 25 loads of each size with an idle CPU
-and with CPU 0 busy for 30 of every 35 ms, then loads on a pretend controller that hangs once it is without data for 1 ms.
-The pretend controller takes 512 KiB in 4 ms, as the real one does. Times are the emulator's, so only their order counts.
+The kernel's FPGA driver before (old), in the middle (mid) and after (new) fes PR 1070, 24 December 2026.
+  old: four buffers of 512 KiB
+  mid: four buffers of 4,194,240 bytes, as in f2bd4b50
+  new: two buffers of 8 MiB, and the loop that asks for finished blocks runs ahead of ordinary threads (sched_set_fifo_low)
+40 loads each, on a pretend controller that uses up 512 KiB in 2 ms: with an idle CPU 0, with four ordinary threads that never
+sleep on it, and with a thread of a high real-time priority on it for 30 of every 35 ms. "HANG" is another pretend controller
+that hangs for good after 10 ms without data: 200 loads of all sizes in turn, until one fails. Times are the emulator's.
+For old and mid the loop was a stand-in with the same steps, for new it is the text of the patched stratix10-svc.c.
 
-DRIVER old: 0 0 0
-RESULT old idle 524288: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 83 ms a load
-RESULT old idle 1294336: 0 of 25 failed, up to 3 calls, dry for up to 0 us, 90 ms a load
-RESULT old idle 2048000: 0 of 25 failed, up to 4 calls, dry for up to 0 us, 101 ms a load
-RESULT old idle 2158592: 0 of 25 failed, up to 5 calls, dry for up to 6482 us, 104 ms a load
-RESULT old idle 3932160: 0 of 25 failed, up to 8 calls, dry for up to 6388 us, 119 ms a load
-RESULT old idle 4161536: 0 of 25 failed, up to 8 calls, dry for up to 6946 us, 121 ms a load
-RESULT old idle 4194240: 0 of 25 failed, up to 8 calls, dry for up to 7119 us, 121 ms a load
-RESULT old idle 4194304: 0 of 25 failed, up to 8 calls, dry for up to 6892 us, 121 ms a load
-RESULT old idle 5000000: 0 of 25 failed, up to 10 calls, dry for up to 7090 us, 135 ms a load
-RESULT old idle 8000000: 0 of 25 failed, up to 16 calls, dry for up to 7155 us, 168 ms a load
-RESULT old busy 524288: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 166 ms a load
-RESULT old busy 1294336: 0 of 25 failed, up to 3 calls, dry for up to 0 us, 166 ms a load
-RESULT old busy 2048000: 0 of 25 failed, up to 4 calls, dry for up to 0 us, 198 ms a load
-RESULT old busy 2158592: 0 of 25 failed, up to 5 calls, dry for up to 57394 us, 236 ms a load
-RESULT old busy 3932160: 0 of 25 failed, up to 8 calls, dry for up to 58909 us, 264 ms a load
-RESULT old busy 4161536: 0 of 25 failed, up to 8 calls, dry for up to 58876 us, 269 ms a load
-RESULT old busy 4194240: 0 of 25 failed, up to 8 calls, dry for up to 59307 us, 268 ms a load
-RESULT old busy 4194304: 0 of 25 failed, up to 8 calls, dry for up to 93107 us, 273 ms a load
-RESULT old busy 5000000: 0 of 25 failed, up to 10 calls, dry for up to 64984 us, 311 ms a load
-RESULT old busy 8000000: 0 of 25 failed, up to 16 calls, dry for up to 67561 us, 417 ms a load
-[   97.498516] fake service: buffer claim failed, status 0x1
-HANG old: result -14 after 2 good loads of up to 4194240 bytes with a busy CPU
+RESULT old, CPU 0 idle, 2048000 bytes: 0 of 40 failed, up to 4 calls, without data for more than 1 ms in 1, for up to 2.0 ms
+RESULT old, CPU 0 idle, 4161536 bytes: 0 of 40 failed, up to 8 calls, without data for more than 1 ms in 40, for up to 8.3 ms
+RESULT old, CPU 0 idle, 4214784 bytes: 0 of 40 failed, up to 9 calls, without data for more than 1 ms in 40, for up to 9.2 ms
+RESULT old, CPU 0 idle, 4292608 bytes: 0 of 40 failed, up to 9 calls, without data for more than 1 ms in 40, for up to 8.2 ms
+RESULT old, CPU 0 idle, 8000000 bytes: 0 of 40 failed, up to 16 calls, without data for more than 1 ms in 40, for up to 14.9 ms
+RESULT old, CPU 0 four ordinary threads, 2048000 bytes: 0 of 40 failed, up to 4 calls, without data for more than 1 ms in 19, for up to 22.0 ms
+RESULT old, CPU 0 four ordinary threads, 4161536 bytes: 0 of 40 failed, up to 8 calls, without data for more than 1 ms in 40, for up to 38.7 ms
+RESULT old, CPU 0 four ordinary threads, 4214784 bytes: 0 of 40 failed, up to 9 calls, without data for more than 1 ms in 40, for up to 30.3 ms
+RESULT old, CPU 0 four ordinary threads, 4292608 bytes: 0 of 40 failed, up to 9 calls, without data for more than 1 ms in 40, for up to 35.0 ms
+RESULT old, CPU 0 four ordinary threads, 8000000 bytes: 0 of 40 failed, up to 16 calls, without data for more than 1 ms in 40, for up to 43.8 ms
+RESULT old, CPU 0 30 of 35 ms ahead of them, 2048000 bytes: 0 of 40 failed, up to 4 calls, without data for more than 1 ms in 3, for up to 32.5 ms
+RESULT old, CPU 0 30 of 35 ms ahead of them, 4161536 bytes: 0 of 40 failed, up to 8 calls, without data for more than 1 ms in 40, for up to 97.3 ms
+RESULT old, CPU 0 30 of 35 ms ahead of them, 4214784 bytes: 0 of 40 failed, up to 9 calls, without data for more than 1 ms in 40, for up to 66.1 ms
+RESULT old, CPU 0 30 of 35 ms ahead of them, 4292608 bytes: 0 of 40 failed, up to 9 calls, without data for more than 1 ms in 40, for up to 67.9 ms
+RESULT old, CPU 0 30 of 35 ms ahead of them, 8000000 bytes: 0 of 40 failed, up to 16 calls, without data for more than 1 ms in 40, for up to 100.6 ms
+HANG old: result -14 after 0 good loads with four ordinary threads
 COMPLAINTS 0
 
-DRIVER new: 0 0 0
-RESULT new idle 524288: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 86 ms a load
-RESULT new idle 1294336: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 94 ms a load
-RESULT new idle 2048000: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 100 ms a load
-RESULT new idle 2158592: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 101 ms a load
-RESULT new idle 3932160: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 118 ms a load
-RESULT new idle 4161536: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 118 ms a load
-RESULT new idle 4194240: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 117 ms a load
-RESULT new idle 4194304: 0 of 25 failed, up to 2 calls, dry for up to 0 us, 121 ms a load
-RESULT new idle 5000000: 0 of 25 failed, up to 3 calls, dry for up to 0 us, 129 ms a load
-RESULT new idle 8000000: 0 of 25 failed, up to 6 calls, dry for up to 0 us, 159 ms a load
-RESULT new busy 524288: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 162 ms a load
-RESULT new busy 1294336: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 199 ms a load
-RESULT new busy 2048000: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 199 ms a load
-RESULT new busy 2158592: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 202 ms a load
-RESULT new busy 3932160: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 223 ms a load
-RESULT new busy 4161536: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 226 ms a load
-RESULT new busy 4194240: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 234 ms a load
-RESULT new busy 4194304: 0 of 25 failed, up to 2 calls, dry for up to 5748 us, 239 ms a load
-RESULT new busy 5000000: 0 of 25 failed, up to 3 calls, dry for up to 7736 us, 237 ms a load
-RESULT new busy 8000000: 0 of 25 failed, up to 6 calls, dry for up to 26452 us, 321 ms a load
-HANG new: result 0 after 200 good loads of up to 4194240 bytes with a busy CPU
+RESULT mid, CPU 0 idle, 2048000 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT mid, CPU 0 idle, 4161536 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT mid, CPU 0 idle, 4214784 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT mid, CPU 0 idle, 4292608 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT mid, CPU 0 idle, 8000000 bytes: 0 of 40 failed, up to 5 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT mid, CPU 0 four ordinary threads, 2048000 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT mid, CPU 0 four ordinary threads, 4161536 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT mid, CPU 0 four ordinary threads, 4214784 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 10, for up to 12.7 ms
+RESULT mid, CPU 0 four ordinary threads, 4292608 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 6, for up to 5.6 ms
+RESULT mid, CPU 0 four ordinary threads, 8000000 bytes: 0 of 40 failed, up to 5 calls, without data for more than 1 ms in 10, for up to 8.8 ms
+RESULT mid, CPU 0 30 of 35 ms ahead of them, 2048000 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT mid, CPU 0 30 of 35 ms ahead of them, 4161536 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT mid, CPU 0 30 of 35 ms ahead of them, 4214784 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 34, for up to 19.3 ms
+RESULT mid, CPU 0 30 of 35 ms ahead of them, 4292608 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 36, for up to 19.8 ms
+RESULT mid, CPU 0 30 of 35 ms ahead of them, 8000000 bytes: 0 of 40 failed, up to 5 calls, without data for more than 1 ms in 40, for up to 36.0 ms
+HANG mid: result -14 after 134 good loads with four ordinary threads
+COMPLAINTS 0
+
+RESULT new, CPU 0 idle, 2048000 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new, CPU 0 idle, 4161536 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new, CPU 0 idle, 4214784 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new, CPU 0 idle, 4292608 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new, CPU 0 idle, 8000000 bytes: 0 of 40 failed, up to 5 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new, CPU 0 four ordinary threads, 2048000 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new, CPU 0 four ordinary threads, 4161536 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new, CPU 0 four ordinary threads, 4214784 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new, CPU 0 four ordinary threads, 4292608 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new, CPU 0 four ordinary threads, 8000000 bytes: 0 of 40 failed, up to 5 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new, CPU 0 30 of 35 ms ahead of them, 2048000 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new, CPU 0 30 of 35 ms ahead of them, 4161536 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new, CPU 0 30 of 35 ms ahead of them, 4214784 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 40, for up to 21.3 ms
+RESULT new, CPU 0 30 of 35 ms ahead of them, 4292608 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 35, for up to 20.3 ms
+RESULT new, CPU 0 30 of 35 ms ahead of them, 8000000 bytes: 0 of 40 failed, up to 5 calls, without data for more than 1 ms in 40, for up to 29.0 ms
+HANG new: result 0 after 200 good loads with four ordinary threads
+COMPLAINTS 0
+
+What else was tried on the way:
+
+RESULT four buffers of 4 MiB, CPU 0 idle, 2048000 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT four buffers of 4 MiB, CPU 0 idle, 4161536 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT four buffers of 4 MiB, CPU 0 idle, 4214784 bytes: 0 of 40 failed, up to 3 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT four buffers of 4 MiB, CPU 0 idle, 4292608 bytes: 0 of 40 failed, up to 3 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT four buffers of 4 MiB, CPU 0 idle, 8000000 bytes: 0 of 40 failed, up to 6 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT four buffers of 4 MiB, CPU 0 four ordinary threads, 2048000 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT four buffers of 4 MiB, CPU 0 four ordinary threads, 4161536 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT four buffers of 4 MiB, CPU 0 four ordinary threads, 4214784 bytes: 0 of 40 failed, up to 3 calls, without data for more than 1 ms in 22, for up to 13.3 ms
+RESULT four buffers of 4 MiB, CPU 0 four ordinary threads, 4292608 bytes: 0 of 40 failed, up to 3 calls, without data for more than 1 ms in 23, for up to 12.2 ms
+RESULT four buffers of 4 MiB, CPU 0 four ordinary threads, 8000000 bytes: 0 of 40 failed, up to 6 calls, without data for more than 1 ms in 17, for up to 12.0 ms
+RESULT four buffers of 4 MiB, CPU 0 30 of 35 ms ahead of them, 2048000 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT four buffers of 4 MiB, CPU 0 30 of 35 ms ahead of them, 4161536 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT four buffers of 4 MiB, CPU 0 30 of 35 ms ahead of them, 4214784 bytes: 0 of 40 failed, up to 3 calls, without data for more than 1 ms in 40, for up to 33.5 ms
+RESULT four buffers of 4 MiB, CPU 0 30 of 35 ms ahead of them, 4292608 bytes: 0 of 40 failed, up to 3 calls, without data for more than 1 ms in 40, for up to 21.9 ms
+RESULT four buffers of 4 MiB, CPU 0 30 of 35 ms ahead of them, 8000000 bytes: 0 of 40 failed, up to 6 calls, without data for more than 1 ms in 40, for up to 30.3 ms
+HANG four buffers of 4 MiB: result -14 after 183 good loads with four ordinary threads
+COMPLAINTS 0
+
+RESULT mid with that loop (sched_set_fifo), CPU 0 idle, 2048000 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT mid with that loop (sched_set_fifo), CPU 0 idle, 4214784 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT mid with that loop (sched_set_fifo), CPU 0 idle, 4292608 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT mid with that loop (sched_set_fifo), CPU 0 idle, 8000000 bytes: 0 of 40 failed, up to 5 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT mid with that loop (sched_set_fifo), CPU 0 four ordinary threads, 2048000 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT mid with that loop (sched_set_fifo), CPU 0 four ordinary threads, 4214784 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 11, for up to 21.4 ms
+RESULT mid with that loop (sched_set_fifo), CPU 0 four ordinary threads, 4292608 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 9, for up to 13.3 ms
+RESULT mid with that loop (sched_set_fifo), CPU 0 four ordinary threads, 8000000 bytes: 0 of 40 failed, up to 5 calls, without data for more than 1 ms in 4, for up to 5.4 ms
+RESULT mid with that loop (sched_set_fifo), CPU 0 30 of 35 ms ahead of them, 2048000 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT mid with that loop (sched_set_fifo), CPU 0 30 of 35 ms ahead of them, 4214784 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 40, for up to 19.5 ms
+RESULT mid with that loop (sched_set_fifo), CPU 0 30 of 35 ms ahead of them, 4292608 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 37, for up to 19.8 ms
+RESULT mid with that loop (sched_set_fifo), CPU 0 30 of 35 ms ahead of them, 8000000 bytes: 0 of 40 failed, up to 5 calls, without data for more than 1 ms in 40, for up to 29.2 ms
+HANG mid with that loop (sched_set_fifo): result -14 after 193 good loads with four ordinary threads
+COMPLAINTS 0
+
+RESULT new without that loop, CPU 0 idle, 2048000 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new without that loop, CPU 0 idle, 4214784 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new without that loop, CPU 0 idle, 4292608 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new without that loop, CPU 0 idle, 8000000 bytes: 0 of 40 failed, up to 5 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new without that loop, CPU 0 four ordinary threads, 2048000 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new without that loop, CPU 0 four ordinary threads, 4214784 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 6, for up to 5.3 ms
+RESULT new without that loop, CPU 0 four ordinary threads, 4292608 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 5, for up to 12.1 ms
+RESULT new without that loop, CPU 0 four ordinary threads, 8000000 bytes: 0 of 40 failed, up to 5 calls, without data for more than 1 ms in 2, for up to 3.3 ms
+RESULT new without that loop, CPU 0 30 of 35 ms ahead of them, 2048000 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new without that loop, CPU 0 30 of 35 ms ahead of them, 4214784 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 40, for up to 20.6 ms
+RESULT new without that loop, CPU 0 30 of 35 ms ahead of them, 4292608 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 39, for up to 20.2 ms
+RESULT new without that loop, CPU 0 30 of 35 ms ahead of them, 8000000 bytes: 0 of 40 failed, up to 5 calls, without data for more than 1 ms in 40, for up to 28.4 ms
+HANG new without that loop: result 0 after 200 good loads with four ordinary threads
+COMPLAINTS 0
+
+RESULT new with sched_set_fifo, CPU 0 idle, 2048000 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new with sched_set_fifo, CPU 0 idle, 4214784 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new with sched_set_fifo, CPU 0 idle, 4292608 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new with sched_set_fifo, CPU 0 idle, 8000000 bytes: 0 of 40 failed, up to 5 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new with sched_set_fifo, CPU 0 four ordinary threads, 2048000 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new with sched_set_fifo, CPU 0 four ordinary threads, 4214784 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new with sched_set_fifo, CPU 0 four ordinary threads, 4292608 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new with sched_set_fifo, CPU 0 four ordinary threads, 8000000 bytes: 0 of 40 failed, up to 5 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new with sched_set_fifo, CPU 0 30 of 35 ms ahead of them, 2048000 bytes: 0 of 40 failed, up to 1 calls, without data for more than 1 ms in 0, for up to 0.0 ms
+RESULT new with sched_set_fifo, CPU 0 30 of 35 ms ahead of them, 4214784 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 40, for up to 20.0 ms
+RESULT new with sched_set_fifo, CPU 0 30 of 35 ms ahead of them, 4292608 bytes: 0 of 40 failed, up to 2 calls, without data for more than 1 ms in 40, for up to 19.7 ms
+RESULT new with sched_set_fifo, CPU 0 30 of 35 ms ahead of them, 8000000 bytes: 0 of 40 failed, up to 5 calls, without data for more than 1 ms in 40, for up to 28.3 ms
+HANG new with sched_set_fifo: result 0 after 200 good loads with four ordinary threads
 COMPLAINTS 0

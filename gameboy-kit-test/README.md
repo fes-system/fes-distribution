@@ -109,7 +109,8 @@ with nothing in between is in the list once.
 With `LEFT=1` an earlier run ended with its kit during a game; the test must clear that away and pass. `LEFT=2` is the same with
 that run's folders gone from the library already.
 `rehearsal/mock4.py` does the same for `gb4()`, with everything pretended: `OLDSTOP=1` for a Stop that can't end the core, and
-`LOSE=1` for one that writes over the save.
+`LOSE=1` for one that writes over the save. With `SILENT=1,2` the core stays silent at these starts, because its second PLL has no
+lock (fes PR 1077): `gb4()` takes that for what it is and starts the core again.
 
 ## The feed test (fes issue 96)
 
@@ -119,8 +120,10 @@ against the kit's own) and never part of an image.
 
 `feed/vm` plays it on an emulated board, with the boot firmware's own hand-over code (`bl31_part.inc`, word for word from TF-A)
 and a simple model of the FPGA's controller that can be told to hang when it runs dry. `result-20261224.txt` is what that gave.
-`feed/vm/compare` plays the kernel's own driver there, before (`soc_old.c`) and after (`soc_new.c`) fes PR 1070: both are the
-kernel's `drivers/fpga/stratix10-soc.c` with the FES patches of that state.
+`feed/vm/compare` plays the kernel's own driver there: before fes PR 1070 (`soc_old.c`), in the middle of it (`soc_mid.c`) and
+after it (`soc_new.c`). Each is the kernel's `drivers/fpga/stratix10-soc.c` with the FES patches of that state, and
+`claim_part.inc` has the two functions `svc_thread_cmd_data_claim_bounded` and `svc_thread_cmd_data_claim` of the same state's
+`stratix10-svc.c`. Four ordinary threads crowd CPU 0 there, and the init's `drv=` on the kernel's command line picks the driver.
 
 `feed/feed_proof.py` is the job for Powerboat's kit queue, for J8G only, and `feed/pairs.sh` its loop on the kit: it starts and
 stops a game that is there already, first with the whole core in one go while CPU 0 is busy (200 loads), then in pieces with the
@@ -133,5 +136,31 @@ checks it against its restore record. It installs nothing. Its head has the comm
 start, `NOMODULE=1` the kernel the driver, and `STOP=1` stops the job in the middle. `SILENT=5,9` gives starts at which the FPGA
 takes the core and the core stays silent: a fault of its own (its PLL did not lock), which the job counts without stopping. With `NOGAME=1` there is no game, and with
 `OFFRECORD=1` the kit is not as its restore record says: then nothing may be touched.
+
+`feed/kernel_proof.py` starts J8G once with another kernel, without changing any file that a start reads: the kernel lies beside
+the present one on the card, and the job stops U-Boot's countdown over the serial console and types the boot script's steps with
+the other name. The kit's software must refuse that kernel first; then the new kernel's record goes over the image's own, in
+memory. It has to come up with the network video page open and send every core to the FPGA in one piece. Then the kit restarts
+into its own kernel and the file goes. Its head has the command and the reasons.
+
+`JOB=kernel` rehearses that with `run.sh`: the pretend kit restarts through a real U-Boot on an emulated board (Ubuntu's
+`u-boot-qemu`, with `mtools`). `MISS=1` loses the key that stops the countdown, `DEAF=1` a typed character. With `DEAD=1` the new
+kernel never comes on the network until somebody switches the kit off and on, with `DEAD=key` until the console's restart key.
+`NOTREADY=1`: the software does not come up. `PIECES=3`: cores go out in pieces. `SAME=1`: the software takes a kernel that its
+record does not name. `ODD=1`: the new kernel complains about something. Each must end as FAIL with the kit put back. It must
+pass with `ODD=mild`, a complaint that only gets listed, and with `SILENT=2`, a core that stays silent at one start. With
+`UPDATE=x` an OS image waits for the next start, and with `NOLOCK=1` the kit queue does not hold the serial console: then nothing
+may be touched.
+
+`feed/clock_proof.py` compares two packages of the core, for the PLL that sometimes does not lock (fes PR 1077): starts of the new
+one in turns with starts of the old one, each with its picture and its speed. It imports the new package and takes it out again.
+`JOB=clock` rehearses it: `SILENT=5` or `SLOW=5` on a start of the new package must end as FAIL, with `KEEPS=1` it can't be taken
+out again, and with `OLD=<another ID>` it may not start.
+
+`feed/leftovers.py` takes away what a job left on J8G when the kit hung in the middle of it: our two entries with their saves, the
+core's package, and what else is there of ours. Each must be what that job made of it, or nothing is deleted, and everything else
+must be as before. With `--look` it only reads. `JOB=leftovers` rehearses it (`LOOK=1`: only a look): with `GONE=saves,games` or
+other parts missing it must pass, with `ALIEN=entry`, `cartridge`, `save`, `selection`, `game`, `info` or `user` nothing may be
+touched, and with `KEEPS=1` (the package can't be taken out) or `LOSES=1` (another entry goes too) it must fail.
 
 `feed/rbfmap.py` shows what kind of data sits where in a core file.

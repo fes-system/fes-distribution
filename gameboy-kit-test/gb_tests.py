@@ -206,13 +206,27 @@ def gb_trace(on):
     kit(f"{before}for f in stratix10-svc.c stratix10-soc.c; do echo \"file $f {'+' if on else '-'}p\" > {d}/dynamic_debug/control; done{after}")
 
 
+def gb_early(label, gid, package):
+    """Starts another package than the job's own, which launch() doesn't take. An early one can stay silent after a good FPGA load, because its second PLL has no lock (fes PR 1077 cures that).
+    That is not what this test is about: such a start is noted, and made again. Returns the log's length and gb_left() before the start that came up."""
+    for go in range(1, 9):
+        same_boot(label); at, left = logsize(), gb_left(); r = host.req("/api/v1/session/launch", {"game_id": gid, "target": "de25"}, timeout=300); LAST[0] = time.time()
+        said = kit(f"tail -c +{at + 1} {LOG}", binary=True).decode(errors="replace")
+        if r.get("state") == "active" or "the core has not taken the last GPO word" not in said: break
+        (OUT / f"{label}-silent-{go}.log").write_text(said); note("silent core", f"{label}, start {go}", None, json.dumps(r)[:300]); end = time.time() + 60
+        while host.req("/api/v1/session").get("state") not in ("idle", "failed") and time.time() < end: time.sleep(2)
+        time.sleep(5)
+    runs = (host.req("/api/v1/session").get("core_package") or {}).get("package_id"); ok = r.get("state") == "active" and runs == package
+    note("launch", label, ok, f"start {go}: {json.dumps(r)[:500]}")
+    if not ok: raise SystemExit(f"{label}: load failed or another package ({runs}), stopping for recovery")
+    return at, left
+
+
 def gb_session(label, gid, package, play):
     """One start and one Stop, with play(label) between them. Stop must have ended the core within the 15 s that the agent gives it. Returns what play returned, and how often the runtime left the save alone."""
     at, left = logsize(), gb_left()
     if package == PKG.stem: at = must(label, gid)
-    else:  # launch() takes the job's own package only
-        ok = _launch0(label, gid, ME); LAST[0] = time.time(); runs = (host.req("/api/v1/session").get("core_package") or {}).get("package_id")
-        if not ok or runs != package: raise SystemExit(f"{label}: load failed or another package ({runs}), stopping for recovery")
+    else: at, left = gb_early(label, gid, package)
     got = play(label); t = time.monotonic(); ok = stop(label); secs = time.monotonic() - t; LAST[0] = time.time(); f = faults(at)
     note("stop time", label, ok and secs < 15, f"{secs:.1f} s"); note("log", label, None if package == EARLY else not f, " | ".join(f)[:900] or "no fault lines")
     if not ok: raise SystemExit(f"{label}: Stop failed, stopping for recovery")

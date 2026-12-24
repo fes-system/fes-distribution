@@ -102,6 +102,18 @@ def kit(cmd, data=None, timeout=60, binary=False):
     return p.stdout if binary else p.stdout.decode(errors="replace")
 
 
+def own(path, method="", body=None, file=None, missing=False):
+    """One call to the kit's own host. A refusal is an error, but with missing=True the answer 404 is None."""
+    data = f"-H 'Content-Type: application/octet-stream' --data-binary @{file}" if file else "-H 'Content-Type: application/json' --data-binary @-" if body else ""
+    text = kit(f"curl -sS -m 100 -w '\\n%{{http_code}}' {'-X ' + method if method else ''} {data} {OWN}/{path}", data=json.dumps(body).encode() if body else None, timeout=120)
+    text, code = text.rsplit("\n", 1)
+    if code == "404" and missing:
+        return None
+    if not code.startswith("2"):
+        raise RuntimeError(f"{method or 'GET'} {path}: {code} {text[:300]}")
+    return json.loads(text) if text.strip() else {}
+
+
 def feed(name, value):
     kit(f"echo '{value}' > {P}/{name}")
 
@@ -467,6 +479,7 @@ def arguments(text):
     parser.add_argument("--run-dir", type=pathlib.Path, required=True)
     parser.add_argument("--fes", type=pathlib.Path, required=True, help="a checkout of fes, for its restore check")
     parser.add_argument("--game", required=True, help="the ID of a game that is on the kit")
+    parser.add_argument("--silent-limit", type=int, default=60, help="end the test when the core stayed silent more often than this")
     return parser
 
 
@@ -476,7 +489,6 @@ def feeding(parser):
     parser.add_argument("--sha256", required=True, help="of the module")
     parser.add_argument("--serial-log", type=pathlib.Path, help="our recorder of the kit's serial console; it runs along")
     parser.add_argument("--jtag", action="store_true", help="read the state over the USB cable after a hang")
-    parser.add_argument("--silent-limit", type=int, default=60, help="end the test when the core stayed silent more often than this")
     return parser
 
 

@@ -29,25 +29,15 @@ ROUNDS = [("old", 10), ("new", 30), ("old", 10), ("new", 30)]
 MARK = rb"\n=== (\S+) ===\n"
 
 
-def own(path, method="", body=None, file=None):
-    """One call to the kit's own host. This test has no use for a refusal, so one is an error."""
-    data = f"-H 'Content-Type: application/octet-stream' --data-binary @{file}" if file else "-H 'Content-Type: application/json' --data-binary @-" if body else ""
-    text = job.kit(f"curl -sS -m 100 -w '\\n%{{http_code}}' {'-X ' + method if method else ''} {data} {job.OWN}/{path}", data=json.dumps(body).encode() if body else None, timeout=120)
-    text, code = text.rsplit("\n", 1)
-    if not code.startswith("2"):
-        raise RuntimeError(f"{method or 'GET'} {path}: {code} {text[:300]}")
-    return json.loads(text) if text.strip() else {}
-
-
 def on_kit():
-    return {"entry": own(f"library/core-entries/{ARGS.game}"), "packages": sorted(p["package_id"] for p in own("core-packages")["packages"])}
+    return {"entry": job.own(f"library/core-entries/{ARGS.game}"), "packages": sorted(p["package_id"] for p in job.own("core-packages")["packages"])}
 
 
 def move(package):
     """The game's entry starts this package from now on."""
-    now = own(f"library/core-entries/{ARGS.game}")["package_id"]
+    now = job.own(f"library/core-entries/{ARGS.game}")["package_id"]
     if now != package:
-        own(f"library/core-entries/{ARGS.game}", "PUT", {"package_id": package, "expected_package_id": now})
+        job.own(f"library/core-entries/{ARGS.game}", "PUT", {"package_id": package, "expected_package_id": now})
 
 
 def check():
@@ -61,7 +51,7 @@ def check():
 def put_back():
     move(ARGS.old)
     if NEW in on_kit()["packages"]:
-        own(f"target/core-packages/{NEW}", "DELETE")
+        job.own(f"target/core-packages/{NEW}", "DELETE")
     now = on_kit()
     if now != BEFORE:
         raise RuntimeError(f"before {json.dumps(BEFORE)}, now {json.dumps(now)}")
@@ -119,7 +109,7 @@ def clock():
         job.driver()
         job.settings({"whole": 1})
         job.kit("cat > /tmp/feed/new.fcore", data=ARGS.package.read_bytes(), timeout=120)
-        if (got := own("core-packages", file="/tmp/feed/new.fcore")["package_id"]) != NEW:
+        if (got := job.own("core-packages", file="/tmp/feed/new.fcore")["package_id"]) != NEW:
             raise RuntimeError(f"the kit calls the new package {got}")
         job.say(f"the kit has the new package {NEW}")
         for n, (which, starts) in enumerate(ROUNDS, 1):

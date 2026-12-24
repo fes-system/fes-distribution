@@ -1,4 +1,5 @@
-"""mock4.py: gb4() with a pretend kit, cartridge and PC host. OLDSTOP=1: Stop can't end the stuck core, as before fes PR 1036. LOSE=1: ending it writes over the save. Both must show as FAIL."""
+"""mock4.py: gb4() with a pretend kit, cartridge and PC host. OLDSTOP=1: Stop can't end the stuck core, as before fes PR 1036. LOSE=1: ending it writes over the save. Both must show as FAIL.
+SILENT=1,2: these starts of the early package stay silent; the test must pass over them. SILENT=1,2,3,4,5,6,7,8 is more than it takes."""
 import hashlib, json, os, pathlib, re, subprocess, sys, time, traceback
 HERE = pathlib.Path(__file__).resolve().parent; sys.path.insert(0, str(HERE.parent)); SPEED = 10.0
 _time, _mono, _sleep, _t0 = time.time, time.monotonic, time.sleep, time.time()
@@ -11,7 +12,7 @@ time = T()
 from mkcart import glyph
 K = pathlib.Path("/tmp/kt4"); subprocess.run(["rm", "-rf", str(K)]); OUT = K / "out"; OUT.mkdir(parents=True); (K / "cart").mkdir(); (K / "games/gbc").mkdir(parents=True); W = pathlib.Path("/w"); DIR = "gb4"; API = "http://pc"; DATA = "/data"; ME = "mister.gameboy"; PKG = pathlib.Path("/x/" + "bf" * 32 + ".fcore")
 (K / "cart/read_cart.py").write_bytes((HERE.parent / "read_cart.py").read_bytes()); (K / "games/gbc/FES Game Boy Color Test.gbc").write_bytes(b"rom")
-ids, LAST, rows = set(), [0], []; kits = {"runs": None, "t": 0, "save": None, "saves": 0, "entry": PKG.stem, "events": [], "session": {}}
+ids, LAST, LOG, rows = set(), [0], "/log", []; kits = {"runs": None, "t": 0, "save": None, "saves": 0, "entry": PKG.stem, "events": [], "session": {}}
 def note(kind, label, ok, detail, **x):
     rows.append((kind, label, ok)); print({None: "INFO", True: "PASS", False: "FAIL"}[None if ok is None else bool(ok)], f"{label} [{kind}] {detail}"[:330], flush=True); return bool(ok)
 def guard(kind, label, fn, *a):
@@ -29,7 +30,13 @@ class Host:
         def open(u, timeout=0):
             import io
             return io.BytesIO(png(re.search("source=(\\w+)", u)[1]))
-    def req(s, p, d=None, timeout=0): return {"core_package": {"package_id": kits["runs"]}}
+    def req(s, p, d=None, timeout=0):
+        if p.endswith("/launch"):
+            kits["early"] = kits.get("early", 0) + 1
+            if str(kits["early"]) in os.environ.get("SILENT", "").split(","): kits["log"] = "mister-runtime: the core has not taken the last GPO word, GPO 0x00000000\n"; return {"error": 500, "body": "MISTER_UNAVAILABLE"}
+            kits.update(runs=kits["entry"], t=time.time(), log=""); time.sleep(1)
+            return {"state": "active", "core_package": {"package_id": kits["runs"], "core_id": ME}}
+        return {"state": "active" if kits["runs"] else "idle", "core_package": {"package_id": kits["runs"]}}
     def cli(s, *a):
         print("   fogcast", *(pathlib.Path(x).name[:40] for x in a))
         if a[0] == "core-media-install": return 0, {"media_id": hashlib.sha256(pathlib.Path(a[1]).read_bytes()).hexdigest()}, ""
@@ -41,6 +48,7 @@ class Host:
 host = Host()
 def _launch0(label, gid, core):
     kits.update(runs=kits["entry"], t=time.time(), starts=kits["saves"] + 1); time.sleep(3); return note("launch", label, True, kits["runs"][:8])
+def same_boot(label): pass
 def must(label, gid):
     at = logsize(); assert _launch0(label, gid, ME) and kits["runs"] == PKG.stem; return at
 def stop(label):
@@ -53,6 +61,7 @@ def stop(label):
     time.sleep(3); kits["runs"] = None; return note("stop", label, True, "idle")
 def kit(cmd, data=None, timeout=60, binary=False):
     if cmd == "cat /run/mister-runtime.events.json": return json.dumps({"events": kits["events"]})
+    if cmd.startswith("tail -c +"): return kits.get("log", "").encode()
     assert cmd == "dmesg" or "dynamic_debug/control" in cmd and not subprocess.run(["sh", "-n", "-c", cmd]).returncode, cmd
     if cmd != "dmesg": print("   kit", cmd)
     return "[ 1.0] kernel\n"
