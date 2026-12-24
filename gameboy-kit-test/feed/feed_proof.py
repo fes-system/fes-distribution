@@ -4,7 +4,7 @@
 It runs on Powerboat inside the kit queue, on J8G only (Deano's yes of 2026-12-24 11:30 Sofia is for one hang of that kit):
 
     de25_pool.py --owner NAME --kit J8G --needs-video no --quiet --wait --run -- \\
-        python3 -B feed_proof.py --run-dir DIR --module fes_feed.ko --sha256 SUM --game ID
+        python3 -B feed_proof.py --run-dir DIR --fes CHECKOUT --module fes_feed.ko --sha256 SUM --game ID
 
 It installs nothing. fes_feed goes into the running kernel and is gone after a restart. A game that is on the kit already is
 started and stopped again and again, which is two FPGA loads each time:
@@ -94,12 +94,12 @@ def say(text):
         f.write(line + "\n")
 
 
-def kit(cmd, data=None, timeout=60):
+def kit(cmd, data=None, timeout=60, binary=False):
     p = subprocess.run([KSSH, KIT, *(["-i"] if data is not None else []), cmd], input=data, capture_output=True, timeout=timeout,
                        stdin=subprocess.DEVNULL if data is None else None)
     if p.returncode:
         raise RuntimeError(f"kit, rc {p.returncode}: {cmd[:100]}: {(p.stderr or p.stdout).decode(errors='replace')[-300:]}")
-    return p.stdout.decode(errors="replace")
+    return p.stdout if binary else p.stdout.decode(errors="replace")
 
 
 def feed(name, value):
@@ -122,9 +122,10 @@ def boot():
     return kit("cat /proc/sys/kernel/random/boot_id", timeout=20).strip()
 
 
-def pairs(phase, starts, wanted):
-    """Starts and stops the game, and writes down every load. Raises Trouble at the first that is not good."""
-    p = subprocess.Popen([KSSH, KIT, f"sh /tmp/feed/pairs.sh {starts} {ARGS.game}"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+def pairs(phase, starts, wanted, look="", game=""):
+    """Starts and stops the game, and writes down every load. Raises Trouble at the first that is not good.
+    With look="look" each start is also looked at twice: LOOKS gets the start's number, the picture's, and the uptimes before and after it."""
+    p = subprocess.Popen([KSSH, KIT, f"sh /tmp/feed/pairs.sh {starts} {game or ARGS.game} {look}"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     lines = queue.Queue()
     threading.Thread(target=lambda: [lines.put(x.rstrip("\n")) for x in p.stdout] and None or lines.put(None), daemon=True).start()
     good, sizes = 0, {}
@@ -138,6 +139,9 @@ def pairs(phase, starts, wanted):
                 break
             with open(OUT / "lines.txt", "a") as f:
                 f.write(f"{phase}: {line}\n")
+            if seen := re.match(r"[\d.]+ look (\d+) (\d) ([\d.]+) ([\d.]+)", line):
+                LOOKS.append([int(seen[1]), int(seen[2]), float(seen[3]), float(seen[4])])
+                continue
             step = re.match(r"([\d.]+) (start|stop|silent) (\d*) ?(.*)", line)
             if not step:
                 raise Trouble(f"{phase}: {line[:300]}")
@@ -296,7 +300,7 @@ def load_tool(path):
 
 
 def compare(before, after):
-    return load_tool(ARGS.restore_tool).verify(json.loads(RECORD.read_text()), before, after) | {"claim_token": TOKEN}
+    return load_tool(ARGS.fes / "scripts/de25_restore.py").verify(json.loads(RECORD.read_text()), before, after) | {"claim_token": TOKEN}
 
 
 def verify(before, restarted):
@@ -310,9 +314,9 @@ def verify(before, restarted):
     note("out/restore-verification.json", json.dumps(result, indent=1, sort_keys=True))
     say(f"restore check: {'passed' if result['passed'] else 'FAILED'}, {sum(result['checks'].values())} of {len(result['checks'])}; not good: {[k for k, ok in result['checks'].items() if not ok]}; boot ID changed: {result['boot_id_changed']}")
     if result["passed"] and restarted:
-        tool = load_tool(ARGS.rerecord_tool)
+        tool = load_tool(ARGS.fes / "scripts/powerboat/de25_boot_rerecord.py")
         why = tool.eligibility(json.loads(RECORD.read_text()), after, result)
-        say(f"the record keeps its boot ID: {why}" if why else f"the record has the new boot ID: {json.dumps(tool.rerecord(RECORD, after, 'feed-proof', str(OUT)))}")
+        say(f"the record keeps its boot ID: {why}" if why else f"the record has the new boot ID: {json.dumps(tool.rerecord(RECORD, after, pathlib.Path(sys.argv[0]).stem.replace('_', '-'), str(OUT)))}")
     return result["passed"]
 
 
@@ -327,12 +331,10 @@ def clear():
     kit("kill $(cat /tmp/feed/kmsg.pid) 2>/dev/null; if [ -e /tmp/feed/debug/dynamic_debug ]; then echo 'func svc_pa_to_va -p' > /tmp/feed/debug/dynamic_debug/control; umount /tmp/feed/debug; fi; rm -rf /tmp/feed")
 
 
-def preflight():
+def preflight(*games):
     """Reads only. What the test needs must be there before anything changes."""
     if os.environ.get("DE25_SERIAL") != SERIAL or os.environ.get("DE25_POOL_HELD") != "1":
         raise Preflight(f"not started by the kit queue for {SERIAL}")
-    if hashlib.sha256(ARGS.module.read_bytes()).hexdigest() != ARGS.sha256:
-        raise Preflight("fes_feed.ko is another file")
     facts = kit("cat /sys/class/net/eth0/address /proc/version /proc/uptime /proc/sys/kernel/printk; cat /sys/class/fpga_manager/fpga0/name /sys/class/fpga_manager/fpga0/state; grep -c . /proc/modules; "
                 f"for c in insmod rmmod curl mount sha256sum; do command -v $c || echo MISSING $c; done; ls -la {CORE}; dmesg | grep -c 'claim failed' || true")
     note("kit-facts.txt", facts)
@@ -341,10 +343,11 @@ def preflight():
     if kit("grep fes_feed /proc/modules || true").strip():
         raise Preflight("fes_feed is in the kernel already")
     wait_ready(300)
-    game = json.loads(kit(f"curl -s -m 10 {OWN}/games/{ARGS.game}"))
-    if "error" in game:
-        raise Preflight(f"the game is not on the kit: {json.dumps(game)[:300]}")
-    note("game.json", json.dumps(game, indent=1))
+    for name in games:
+        game = json.loads(kit(f"curl -s -m 10 {OWN}/games/{name}"))
+        if "error" in game:
+            raise Preflight(f"the game is not on the kit: {json.dumps(game)[:300]}")
+        note(f"game-{name}.json", json.dumps(game, indent=1))
     now = snapshot("baseline-before.json")
     checks = compare(now, now)["checks"]
     if not all(checks.values()):
@@ -352,24 +355,61 @@ def preflight():
     return now
 
 
-def tidy():
-    """After a test without a hang: the loop and the game stopped, the module out, and nothing left in /tmp."""
+def tidy(undo):
+    """After a test without a hang: the loop and the game stopped, the test's own changes undone, the module out, and nothing left in /tmp."""
     kit("kill $(cat /tmp/feed/pairs.pid) 2>/dev/null || true")
     end = time.time() + 180
     while '"state":"idle"' not in kit(f"curl -s -m 10 {OWN}/session") and time.time() < end:
         say("stopping the game: " + kit(f"curl -s -m 90 -H 'Content-Type: application/json' -d '{{}}' {OWN}/session/stop", timeout=100)[:200])
         time.sleep(3)
+    clean = undone(undo)
     if kit("grep fes_feed /proc/modules || true").strip():
         settings({})
         kit("rmmod fes_feed")
     clear()
     say("the module is out: " + kit("grep fes_feed /proc/modules || echo yes").strip())
+    return clean
 
 
-def main():
-    say(f"feed_proof on {SERIAL}, claim {TOKEN}")
+def driver():
+    """Puts fes_feed into the kit's running kernel. A restart, or tidy(), takes it out."""
+    kit("cat > /tmp/feed/fes_feed.ko", data=ARGS.module.read_bytes())
+    if ARGS.sha256 not in kit("sha256sum /tmp/feed/fes_feed.ko"):
+        raise RuntimeError("the module changed on its way")
+    kit("insmod /tmp/feed/fes_feed.ko")
+    say("the module is in: " + kit("grep fes_feed /proc/modules").strip())
+
+
+def feed_test():
+    """The list, until the first hang."""
+    tried("claims in the log", kit, "mkdir -p /tmp/feed/debug && mount -t debugfs none /tmp/feed/debug && echo 'func svc_pa_to_va +p' > /tmp/feed/debug/dynamic_debug/control")
+    pairs("a kernel", 3, {})
+    driver()
+    for phase, wanted, starts in PLAN:
+        if phase.startswith(ONLY):
+            settings(wanted)
+            pairs(phase, starts, wanted)
+    say(f"NO HANG in {'these phases' if ARGS.only else 'the whole list'}")
+
+
+def undone(undo):
+    """Puts back what the test changed on the kit besides the kernel. False if that did not work: a person has to look then."""
     try:
-        before = preflight()
+        undo()
+        return True
+    except Exception as e:  # noqa: BLE001
+        say(f"NOT PUT BACK: {e!r}")
+        return False
+
+
+def main(test=feed_test, check=lambda: None, undo=lambda: None):
+    """One job in the kit queue. check() may refuse the kit before anything changes, and undo() puts back what test() changed, also after an error."""
+    say(f"{pathlib.Path(sys.argv[0]).stem} on {SERIAL}, claim {TOKEN}")
+    try:
+        if hashlib.sha256(ARGS.module.read_bytes()).hexdigest() != ARGS.sha256:
+            raise Preflight("fes_feed.ko is another file")
+        before = preflight(ARGS.game)
+        check()
         old = before["boot_id"]
     except (Exception, Stopped) as e:  # noqa: BLE001
         say(f"not started: {e}")
@@ -382,18 +422,7 @@ def main():
         setup()
         kit(f"cp {CORE} /tmp/feed/menu.rbf")
         say("the Menu core's file: " + kit("sha256sum /tmp/feed/menu.rbf; wc -c < /tmp/feed/menu.rbf").replace("\n", " "))
-        tried("claims in the log", kit, "mkdir -p /tmp/feed/debug && mount -t debugfs none /tmp/feed/debug && echo 'func svc_pa_to_va +p' > /tmp/feed/debug/dynamic_debug/control")
-        pairs("a kernel", 3, {})
-        kit("cat > /tmp/feed/fes_feed.ko", data=ARGS.module.read_bytes())
-        if ARGS.sha256 not in kit("sha256sum /tmp/feed/fes_feed.ko"):
-            raise RuntimeError("the module changed on its way")
-        kit("insmod /tmp/feed/fes_feed.ko")
-        say("the module is in: " + kit("grep fes_feed /proc/modules").strip())
-        for phase, wanted, starts in PLAN:
-            if phase.startswith(ONLY):
-                settings(wanted)
-                pairs(phase, starts, wanted)
-        say(f"NO HANG in {'these phases' if ARGS.only else 'the whole list'}")
+        test()
     except (Exception, Stopped) as e:  # noqa: BLE001
         hang = str(e) if stuck() else ""
         say(f"HANG: {hang}" if hang else f"STOPPED, but the FPGA is fine: {e!r}")
@@ -416,44 +445,51 @@ def main():
         if kit("grep fes_feed /proc/modules || true").strip():
             raise RuntimeError("fes_feed is still in the kernel after a restart")
         setup()
+        clean = undone(undo)
         pairs("after the restart, by the kernel", 2, {})
         clear()
     else:
-        tidy()
+        clean = tidy(undo)
     wait_ready()
     ok = verify(before, bool(hang))
     note("verdict.json", json.dumps({"kit": KIT_ID, "serial": SERIAL, "claim_token": TOKEN, "restore_verified": ok, "loads": COUNT, "silent": SILENT, "hang": hang}, indent=1))
     say(f"DONE: {json.dumps(COUNT)}, silent cores: {json.dumps(SILENT)}, hang: {hang[:200] or 'none'}")
-    return 0 if ok else 1
+    return 0 if ok and clean else 1
 
 
 def state(mutated):
     note("state.json", json.dumps({"kit": KIT_ID, "claimed": True, "mutated": mutated, "claim_token": TOKEN}))
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def arguments(text):
+    """The options that every job here has."""
+    parser = argparse.ArgumentParser(description=text, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--run-dir", type=pathlib.Path, required=True)
+    parser.add_argument("--fes", type=pathlib.Path, required=True, help="a checkout of fes, for its restore check")
+    parser.add_argument("--game", required=True, help="the ID of a game that is on the kit")
+    return parser
+
+
+def feeding(parser):
+    """Those of the jobs that put fes_feed into the kit's kernel."""
     parser.add_argument("--module", type=pathlib.Path, required=True)
-    parser.add_argument("--sha256", required=True)
-    parser.add_argument("--game", required=True)
-    parser.add_argument("--restore-tool", type=pathlib.Path, required=True, help="fes scripts/de25_restore.py")
-    parser.add_argument("--rerecord-tool", type=pathlib.Path, required=True, help="fes scripts/powerboat/de25_boot_rerecord.py")
+    parser.add_argument("--sha256", required=True, help="of the module")
     parser.add_argument("--serial-log", type=pathlib.Path, help="our recorder of the kit's serial console; it runs along")
     parser.add_argument("--jtag", action="store_true", help="read the state over the USB cable after a hang")
-    parser.add_argument("--only", default="", help="a part of the list: what the names of its phases begin with, with ';' between them")
     parser.add_argument("--silent-limit", type=int, default=60, help="end the test when the core stayed silent more often than this")
-    ARGS = parser.parse_args()
-    ONLY = tuple(x.strip() for x in ARGS.only.split(";") if x.strip()) or ("",)
-    if missing := [x for x in ONLY if not any(name.startswith(x) for name, *_ in PLAN)]:
-        parser.error(f"no phase is called {missing}; there are {[name for name, *_ in PLAN]}")
-    HERE, OUT, TOKEN = pathlib.Path(__file__).resolve().parent, ARGS.run_dir.resolve(), os.environ.get("DE25_CLAIM_TOKEN", "")
-    RECORD, COUNT, SILENT, STREAMS = pathlib.Path(os.environ.get("DE25_RESTORE_BASELINE", "")), {}, {}, []
+    return parser
+
+
+def run(args, main=main, **job):
+    """Runs one job with these arguments and ends the program."""
+    global ARGS, HERE, OUT, TOKEN, RECORD
+    ARGS, HERE, OUT, TOKEN = args, pathlib.Path(__file__).resolve().parent, args.run_dir.resolve(), os.environ.get("DE25_CLAIM_TOKEN", "")
+    RECORD = pathlib.Path(os.environ.get("DE25_RESTORE_BASELINE", ""))
     (OUT / "out").mkdir(parents=True, exist_ok=False)
     signal.signal(signal.SIGTERM, stopped)
     state(mutated=False)
     try:
-        code = main()
+        code = main(**job)
     except Stopped as e:
         say(f"{e}, after the test itself: the kit may need its restore")
         code = 1
@@ -461,3 +497,15 @@ if __name__ == "__main__":
         for stream in STREAMS:
             stream.terminate()
     sys.exit(code)
+
+
+COUNT, SILENT, STREAMS, LOOKS = {}, {}, [], []
+
+if __name__ == "__main__":
+    options = feeding(arguments(__doc__))
+    options.add_argument("--only", default="", help="a part of the list: what the names of its phases begin with, with ';' between them")
+    given = options.parse_args()
+    ONLY = tuple(x.strip() for x in given.only.split(";") if x.strip()) or ("",)
+    if missing := [x for x in ONLY if not any(name.startswith(x) for name, *_ in PLAN)]:
+        options.error(f"no phase is called {missing}; there are {[name for name, *_ in PLAN]}")
+    run(given)

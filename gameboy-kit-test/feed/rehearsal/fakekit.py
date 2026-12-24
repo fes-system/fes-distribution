@@ -1,9 +1,20 @@
 """fakekit.py: a pretend J8G for feed_proof.py: the kit's own host and agent on port 28787, and fes_feed's files under /tmp/fk/root.
 HANG=n: the n-th load in pieces that comes late hangs (0: none). REVIVE=0: only the power switch helps. GONE=1: the kit is off the network after the hang. REFUSE=n: the host refuses the start after n loads.
-NOGAME=1: the game is not there. SILENT=5,9: at these starts the FPGA takes the core, but the core stays silent, and the Menu is loaded again."""
-import http.server, json, os, pathlib, random, shutil, subprocess, threading, time, uuid
+NOGAME=1: the game is not there. SILENT=5,9: at these starts the FPGA takes the core, but the core stays silent, and the Menu is loaded again.
+For clock_proof.py: SLOW=n: the n-th start runs at half speed. KEEPS=1: the new package can't be taken out again."""
+import hashlib, http.server, json, os, pathlib, random, shutil, struct, subprocess, sys, threading, time, uuid, zlib
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+from mkcart import glyph
 R = pathlib.Path("/tmp/fk/root"); P = R / "sys/module/fes_feed/parameters"; HANG = int(os.environ.get("HANG", "3")); REVIVE = os.environ.get("REVIVE", "1") == "1"; GONE = os.environ.get("GONE") == "1"
-K = {"state": "idle", "late": 0, "hung": False, "uncertain": False, "loads": 0, "starts": 0, "on": True, "boot": str(uuid.uuid4())}
+K = {"state": "idle", "late": 0, "hung": False, "uncertain": False, "loads": 0, "starts": 0, "on": True, "boot": str(uuid.uuid4()), "entry": "0d" * 32, "packages": ["0d" * 32, "aa" * 32], "since": 0, "runs": None}
+def uptime(): return float((R / "proc/uptime").read_text().split()[0])
+def screen():
+    """The test cartridge's screen as a picture: it counts its frames since the start."""
+    n = int((uptime() - K["since"]) * 59.7275 / (2 if str(K["starts"]) == os.environ.get("SLOW") else 1)); lines = [""] * 18
+    for r, x in {0: "FES GAME BOY TEST", 1: "MODEL 01 SPEED FF V1", 8: "READING   0004", 9: "BAD 0000 FIRST 0000", 13: f"STARTS    {K['starts']:04X}", 16: f"FRAMES    {n & 65535:04X}", 17: "RESULT RUNNING"}.items(): lines[r] = x
+    rows = b"".join(b"\0" + bytes(0 if glyph(lines[y // 8].ljust(20)[x // 8])[y % 8] >> (7 - x % 8) & 1 else 248 for x in range(160)) for y in range(144))
+    part = lambda kind, d: struct.pack(">I", len(d)) + kind + d + struct.pack(">I", zlib.crc32(kind + d))
+    return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", 160, 144, 8, 0, 0, 0, 0)) + part(b"IDAT", zlib.compress(rows)) + part(b"IEND", b"")
 def start():
     shutil.rmtree(R / "tmp", ignore_errors=True); shutil.rmtree(R / "sys/module/fes_feed", ignore_errors=True)
     for d in ("tmp", "proc/sys/kernel/random", "sys/class/fpga_manager/fpga0", "run/fes-de25-firmware", "run/fogcast/software", "media/fat/fogcast"): (R / d).mkdir(parents=True, exist_ok=True)
@@ -27,12 +38,25 @@ class H(http.server.BaseHTTPRequestHandler):
         if p == "/api/v1/session": s.out(200, {"id": "a", "state": K["state"]})
         elif p.startswith("/api/v1/games/"): s.out(*((404, {"error": {"code": "ROM_NOT_FOUND"}}) if os.environ.get("NOGAME") else (200, {"id": p.split("/")[-1], "title": "FES Grey Test"})))
         elif p == "/v1/health": s.out(200, {"target_id": "e2a51a4f-bae2-4041-a4e4-51f6774d4e45", "ready": True, "boot_id": K["boot"], "artifacts": {"image_sha256": "ab" * 32}, "software": {"active_bundle": "05783db8"}, "api_version": "1"})
+        elif p.startswith("/api/v1/library/core-entries/"): s.out(200, {"game_id": p.split("/")[-1], "core_id": "mister.gameboy", "package_id": K["entry"]})
+        elif p == "/api/v1/core-packages": s.out(200, {"packages": [{"package_id": x, "entries": []} for x in K["packages"]]})
+        elif p.startswith("/api/v1/session/frame"):
+            b = screen(); s.send_response(200); s.send_header("Content-Length", str(len(b))); s.send_header("X-FES-Package-ID", K["runs"] or ""); s.end_headers(); s.wfile.write(b)
         elif p == "/v1/status": s.out(200, {"state": "idle"})
         elif p == "/v1/kit/lease": s.out(200, {"state": "free"})
+    def do_PUT(s):
+        b = json.loads(s.rfile.read(int(s.headers["Content-Length"])))
+        if b["expected_package_id"] != K["entry"] or b["package_id"] not in K["packages"]: s.out(409, {"error": {"code": "STALE_REVISION"}}); return
+        K["entry"] = b["package_id"]; s.out(200, {"package_id": K["entry"]})
+    def do_DELETE(s):
+        p = s.path.split("/")[-1]
+        if p == K["entry"] or p not in K["packages"] or os.environ.get("KEEPS"): s.out(409, {"error": {"code": "BUSY"}}); return
+        K["packages"].remove(p); s.send_response(204); s.end_headers()
     def do_POST(s):
-        s.rfile.read(int(s.headers.get("Content-Length", 0))); p = s.path; time.sleep(0.01)
+        body = s.rfile.read(int(s.headers.get("Content-Length", 0))); p = s.path; time.sleep(0.01)
+        if p == "/api/v1/core-packages": new = hashlib.sha256(body).hexdigest(); K["packages"].append(new); s.out(201, {"package_id": new}); return
         if p.endswith("/launch") and K["loads"] == int(os.environ.get("REFUSE", "-1")): s.out(409, {"error": {"code": "BUSY"}}); return
-        if p.endswith("/launch"): K["starts"] += 1
+        if p.endswith("/launch"): K["starts"] += 1; K["since"] = uptime(); K["runs"] = K["entry"]
         if p.endswith("/launch") and str(K["starts"]) in os.environ.get("SILENT", "").split(","):
             load(2048000); time.sleep(0.3); load(1294336); time.sleep(0.3); load(1294336)
             with open(R / "run/fogcast/software/supervisor.log", "a") as f: f.write("mister-runtime operation=load_core phase=failure system= core=mister.gameboy error=io_failed message=deadline exceeded: the core has not taken the last GPO word, GPO 0x00000000\n")
