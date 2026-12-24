@@ -122,6 +122,7 @@ checks it against its restore record. It installs nothing. Its head has the comm
 
 `FES=<fes checkout> feed/rehearsal/run.sh` plays that job against a pretend kit. `HANG=n` lets the n-th late load hang (0: none),
 `REVIVE=0` leaves only the power switch, `GONE=1` takes the kit off the network, `REFUSE=n` lets the kit's software refuse a
-start, `NOMODULE=1` the kernel the driver, and `NOGAME=1` has no game: then nothing may be touched.
+start, `NOMODULE=1` the kernel the driver, and `STOP=1` stops the job in the middle. With `NOGAME=1` there is no game, and with
+`OFFRECORD=1` the kit is not as its restore record says: then nothing may be touched.
 
 `feed/rbfmap.py` shows what kind of data sits where in a core file.

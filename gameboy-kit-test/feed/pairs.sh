@@ -8,6 +8,7 @@ note() {
   echo "$up $1 $2 $([ -r $L ] && cat $L)"
   [ "$2" = 200 ] || { cat $D/answer $D/error; exit 4; }
 }
+echo $$ > $D/pairs.pid
 i=0
 while [ $i -lt $1 ]; do
   i=$((i + 1))

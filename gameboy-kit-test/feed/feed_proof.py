@@ -72,6 +72,15 @@ class Preflight(Exception):
     """The kit is not what this test needs. Nothing was changed."""
 
 
+class Stopped(BaseException):
+    """Somebody stopped this job. The kit is tidied up all the same, as far as it can be."""
+
+
+def stopped(*_):
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    raise Stopped("stopped by hand")
+
+
 def say(text):
     line = f"{datetime.datetime.now():%H:%M:%S} {text}"
     print(line, flush=True)
@@ -201,6 +210,7 @@ def stuck():
 
 def readout():
     """Everything a stuck controller can still tell, the most fragile first. The kit stays on the network for some minutes only."""
+    tried("settings", settings, {})
     say("last load: " + (tried("last", kit, f"cat {P}/last") or "").strip()[:1500])
     for name, cmd in {"hang-dmesg.txt": "dmesg", "hang-state.txt": "cat /proc/uptime /proc/loadavg /sys/class/fpga_manager/fpga0/state; grep -i svc /proc/interrupts; ps -o pid,stat,args 2>/dev/null || ps",
                       "hang-software.txt": "tail -c 60000 /run/fogcast/software/supervisor.log", "hang-runtime.txt": "tail -c 60000 /run/mister-runtime.events.json"}.items():
@@ -274,12 +284,15 @@ def load_tool(path):
     return tool
 
 
+def compare(before, after):
+    return load_tool(ARGS.restore_tool).verify(json.loads(RECORD.read_text()), before, after) | {"claim_token": TOKEN}
+
+
 def verify(before, restarted):
     """The kit against the state before the test and its restore record. After a restart the record gets the new boot ID, as the DE25 runners do it."""
-    record, result = pathlib.Path(os.environ["DE25_RESTORE_BASELINE"]), {}
     for _ in range(6):
         after = snapshot("baseline-after.json")
-        result = load_tool(ARGS.restore_tool).verify(json.loads(record.read_text()), before, after) | {"claim_token": TOKEN}
+        result = compare(before, after)
         if result["passed"]:
             break
         time.sleep(10)
@@ -287,8 +300,8 @@ def verify(before, restarted):
     say(f"restore check: {'passed' if result['passed'] else 'FAILED'}, {sum(result['checks'].values())} of {len(result['checks'])}; not good: {[k for k, ok in result['checks'].items() if not ok]}; boot ID changed: {result['boot_id_changed']}")
     if result["passed"] and restarted:
         tool = load_tool(ARGS.rerecord_tool)
-        why = tool.eligibility(json.loads(record.read_text()), after, result)
-        say(f"the record keeps its boot ID: {why}" if why else f"the record has the new boot ID: {json.dumps(tool.rerecord(record, after, 'feed-proof', str(OUT)))}")
+        why = tool.eligibility(json.loads(RECORD.read_text()), after, result)
+        say(f"the record keeps its boot ID: {why}" if why else f"the record has the new boot ID: {json.dumps(tool.rerecord(RECORD, after, 'feed-proof', str(OUT)))}")
     return result["passed"]
 
 
@@ -321,12 +334,20 @@ def preflight():
     if "error" in game:
         raise Preflight(f"the game is not on the kit: {json.dumps(game)[:300]}")
     note("game.json", json.dumps(game, indent=1))
+    now = snapshot("baseline-before.json")
+    checks = compare(now, now)["checks"]
+    if not all(checks.values()):
+        raise Preflight(f"the kit differs from its restore record: {[k for k, ok in checks.items() if not ok]}")
+    return now
 
 
 def tidy():
-    """After a test without a hang: the game stopped, the module out, and nothing left in /tmp."""
-    if '"state":"idle"' not in kit(f"curl -s -m 10 {OWN}/session"):
+    """After a test without a hang: the loop and the game stopped, the module out, and nothing left in /tmp."""
+    kit("kill $(cat /tmp/feed/pairs.pid) 2>/dev/null || true")
+    end = time.time() + 180
+    while '"state":"idle"' not in kit(f"curl -s -m 10 {OWN}/session") and time.time() < end:
         say("stopping the game: " + kit(f"curl -s -m 90 -H 'Content-Type: application/json' -d '{{}}' {OWN}/session/stop", timeout=100)[:200])
+        time.sleep(3)
     if kit("grep fes_feed /proc/modules || true").strip():
         settings({})
         kit("rmmod fes_feed")
@@ -337,9 +358,9 @@ def tidy():
 def main():
     say(f"feed_proof on {SERIAL}, claim {TOKEN}")
     try:
-        preflight()
-        before, old = snapshot("baseline-before.json"), boot()
-    except Exception as e:  # noqa: BLE001
+        before = preflight()
+        old = before["boot_id"]
+    except (Exception, Stopped) as e:  # noqa: BLE001
         say(f"not started: {e}")
         return 3
     state(mutated=True)
@@ -361,7 +382,7 @@ def main():
             settings(wanted)
             pairs(phase, starts, wanted)
         say("NO HANG in the whole list")
-    except Exception as e:  # noqa: BLE001
+    except (Exception, Stopped) as e:  # noqa: BLE001
         hang = str(e) if stuck() else ""
         say(f"HANG: {hang}" if hang else f"STOPPED, but the FPGA is fine: {e!r}")
     note("counts.json", json.dumps({"loads": COUNT, "hang": hang}, indent=1))
@@ -410,12 +431,15 @@ if __name__ == "__main__":
     parser.add_argument("--jtag", action="store_true", help="read the state over the USB cable after a hang")
     ARGS = parser.parse_args()
     HERE, OUT, TOKEN = pathlib.Path(__file__).resolve().parent, ARGS.run_dir.resolve(), os.environ.get("DE25_CLAIM_TOKEN", "")
-    COUNT, STREAMS = {}, []
+    RECORD, COUNT, STREAMS = pathlib.Path(os.environ.get("DE25_RESTORE_BASELINE", "")), {}, []
     (OUT / "out").mkdir(parents=True, exist_ok=False)
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+    signal.signal(signal.SIGTERM, stopped)
     state(mutated=False)
     try:
         code = main()
+    except Stopped as e:
+        say(f"{e}, after the test itself: the kit may need its restore")
+        code = 1
     finally:
         for stream in STREAMS:
             stream.terminate()
