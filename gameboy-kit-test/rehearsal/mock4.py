@@ -1,5 +1,5 @@
 """mock4.py: gb4() with a pretend kit, cartridge and PC host. OLDSTOP=1: Stop can't end the stuck core, as before fes PR 1036. LOSE=1: ending it writes over the save. Both must show as FAIL.
-SILENT=1,2: these starts of the early package stay silent; the test must pass over them. SILENT=1,2,3,4,5,6,7,8 is more than it takes."""
+SILENT=1,2: these starts stay silent, and with STILL=3 this one comes up and stays on the boot screen: the test must note them and make them again. Eleven silent ones in a row are more than it takes."""
 import hashlib, json, os, pathlib, re, subprocess, sys, time, traceback
 HERE = pathlib.Path(__file__).resolve().parent; sys.path.insert(0, str(HERE.parent)); SPEED = 10.0
 _time, _mono, _sleep, _t0 = time.time, time.monotonic, time.sleep, time.time()
@@ -10,7 +10,7 @@ class T:
     def sleep(s, d): _sleep(d / SPEED)
 time = T()
 from mkcart import glyph
-K = pathlib.Path("/tmp/kt4"); subprocess.run(["rm", "-rf", str(K)]); OUT = K / "out"; OUT.mkdir(parents=True); (K / "cart").mkdir(); (K / "games/gbc").mkdir(parents=True); W = pathlib.Path("/w"); DIR = "gb4"; API = "http://pc"; DATA = "/data"; ME = "mister.gameboy"; PKG = pathlib.Path("/x/" + "bf" * 32 + ".fcore")
+K = pathlib.Path(os.environ.get("KT", "/tmp/kt4")); subprocess.run(["rm", "-rf", str(K)]); OUT = K / "out"; OUT.mkdir(parents=True); (K / "cart").mkdir(); (K / "games/gbc").mkdir(parents=True); W = pathlib.Path("/w"); DIR = "gb4"; API = "http://pc"; DATA = "/data"; ME = "mister.gameboy"; PKG = pathlib.Path("/x/" + "bf" * 32 + ".fcore")
 (K / "cart/read_cart.py").write_bytes((HERE.parent / "read_cart.py").read_bytes()); (K / "games/gbc/FES Game Boy Color Test.gbc").write_bytes(b"rom")
 ids, LAST, LOG, rows = set(), [0], "/log", []; kits = {"runs": None, "t": 0, "save": None, "saves": 0, "entry": PKG.stem, "events": [], "session": {}}
 def note(kind, label, ok, detail, **x):
@@ -19,6 +19,7 @@ def guard(kind, label, fn, *a):
     try: return fn(*a)
     except Exception as e: note(kind, label, False, f"{type(e).__name__}: {e}"); traceback.print_exc()
 def png(source):
+    if kits.get("still"): return subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0xf8fcf8:s=160x144", "-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "-"], capture_output=True).stdout
     age = time.time() - kits["t"]; f = int(age * 59.7); rnd = int(age // 18); n = kits["starts"]; L = [""] * 18
     for r, t in {0: "FES GAME BOY TEST", 1: "MODEL 11 SPEED FE V1", 3: "OAM DMA  OK", 4: "VRAM DMA OK", 5: "HBL DMA  OK", 7: "ROM BANKS 0200", 8: "READING   0004", 9: "BAD 0000 FIRST 0000", 10: f"ROUNDS    {rnd:04X}", 12: "SAVED RAM " + ("OK" if n > 1 else "NEW"), 13: f"STARTS    {n:04X}",
                  15: "PADS 00 SEEN 00", 16: f"FRAMES    {f & 65535:04X}", 17: "RESULT " + ("PASS" if rnd else "RUNNING")}.items(): L[r] = t
@@ -32,9 +33,9 @@ class Host:
             return io.BytesIO(png(re.search("source=(\\w+)", u)[1]))
     def req(s, p, d=None, timeout=0):
         if p.endswith("/launch"):
-            kits["early"] = kits.get("early", 0) + 1
-            if str(kits["early"]) in os.environ.get("SILENT", "").split(","): kits["log"] = "mister-runtime: the core has not taken the last GPO word, GPO 0x00000000\n"; return {"error": 500, "body": "MISTER_UNAVAILABLE"}
-            kits.update(runs=kits["entry"], t=time.time(), log=""); time.sleep(1)
+            kits["tries"] = go = kits.get("tries", 0) + 1; silent, kits["still"] = (str(go) in os.environ.get(x, "").split(",") for x in ("SILENT", "STILL"))
+            if silent: kits["log"] = "mister-runtime: the core has not taken the last GPO word, GPO 0x00000000\n"; return {"error": 500, "body": "MISTER_UNAVAILABLE"}
+            kits.update(runs=kits["entry"], t=time.time(), log="", starts=kits["saves"] + 1); time.sleep(1)
             return {"state": "active", "core_package": {"package_id": kits["runs"], "core_id": ME}}
         return {"state": "active" if kits["runs"] else "idle", "core_package": {"package_id": kits["runs"]}}
     def cli(s, *a):
@@ -46,18 +47,14 @@ class Host:
             kits["entry"] = a[3]
         return 0, {}, ""
 host = Host()
-def _launch0(label, gid, core):
-    kits.update(runs=kits["entry"], t=time.time(), starts=kits["saves"] + 1); time.sleep(3); return note("launch", label, True, kits["runs"][:8])
 def same_boot(label): pass
-def must(label, gid):
-    at = logsize(); assert _launch0(label, gid, ME) and kits["runs"] == PKG.stem; return at
 def stop(label):
     if kits["runs"] != PKG.stem:
         time.sleep(max(0, 5 - (time.time() - kits["t"])))
         if os.environ.get("OLDSTOP"): time.sleep(120); return note("stop", label, False, "deadline exceeded")
         kits["events"].append({"kind": "mister_shell.save", "severity": "warn", "detail": {"message": "the core never finished reading its save; the last one stays"}})
         if os.environ.get("LOSE"): kits["save"] = "zeros"
-    elif time.time() - kits["t"] > 4: kits["saves"] += 1; kits["save"] = f"save{kits['saves']}"
+    elif time.time() - kits["t"] > 4 and not kits["still"]: kits["saves"] += 1; kits["save"] = f"save{kits['saves']}"
     time.sleep(3); kits["runs"] = None; return note("stop", label, True, "idle")
 def kit(cmd, data=None, timeout=60, binary=False):
     if cmd == "cat /run/mister-runtime.events.json": return json.dumps({"events": kits["events"]})

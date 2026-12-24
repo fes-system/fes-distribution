@@ -109,8 +109,12 @@ with nothing in between is in the list once.
 With `LEFT=1` an earlier run ended with its kit during a game; the test must clear that away and pass. `LEFT=2` is the same with
 that run's folders gone from the library already.
 `rehearsal/mock4.py` does the same for `gb4()`, with everything pretended: `OLDSTOP=1` for a Stop that can't end the core, and
-`LOSE=1` for one that writes over the save. With `SILENT=1,2` the core stays silent at these starts, because its second PLL has no
-lock (fes PR 1077): `gb4()` takes that for what it is and starts the core again.
+`LOSE=1` for one that writes over the save.
+
+Some starts of this core come to nothing, whoever makes them (fes PR 1077 is about that): the FPGA takes the core, but the core
+stays silent, or it comes up and stays on the Game Boy's own boot screen. `gb2()`, `gb4()` and `gb5()` are about other things.
+They note such a start as INFO, keep the kit's log or the two equal pictures of it, clear it away, and start again, up to ten times.
+In both mocks `SILENT=1,3` and `STILL=4` make these starts end that way.
 
 ## The feed test (fes issue 96)
 

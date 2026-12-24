@@ -22,6 +22,7 @@ file is deleted, and the kit must be as it was. What only the new kernel complai
 """
 import datetime
 import fcntl
+import http.client
 import json
 import os
 import pathlib
@@ -226,7 +227,7 @@ def viewer(address, token):
                     seen("pictures", len(data))
         except urllib.error.HTTPError as e:
             seen(f"{e.code} {e.read(300).decode(errors='replace')}")
-        except OSError as e:
+        except (OSError, http.client.HTTPException) as e:
             seen(f"no answer ({type(e).__name__})")
         DONE.wait(1)
 

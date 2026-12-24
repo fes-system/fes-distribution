@@ -206,13 +206,25 @@ def gb_trace(on):
     kit(f"{before}for f in stratix10-svc.c stratix10-soc.c; do echo \"file $f {'+' if on else '-'}p\" > {d}/dynamic_debug/control; done{after}")
 
 
-def gb_early(label, gid, package):
-    """Starts another package than the job's own, which launch() doesn't take. An early one can stay silent after a good FPGA load, because its second PLL has no lock (fes PR 1077 cures that).
-    That is not what this test is about: such a start is noted, and made again. Returns the log's length and gb_left() before the start that came up."""
-    for go in range(1, 9):
+def gb_silent(at):
+    """The kit's log since at, if a start failed there because the core's clock stands still: the FPGA took the core, but the core never answered."""
+    said = kit(f"tail -c +{at + 1} {LOG}", binary=True).decode(errors="replace"); return said if "the core has not taken the last GPO word" in said else ""
+
+
+def gb_still(label):
+    """Whether the core came up but stays on the Game Boy's own boot screen for ever, with wrong data from the cartridge. Our cartridges' screens never stand still."""
+    (a, w, h), _ = gb_frame(label + "-1"); time.sleep(5); (b, _, _), _ = gb_frame(label + "-2"); return a == b and not read_cart.judge(read_cart.text(a, w, h))["model"]
+
+
+# Some starts of this core come to nothing, whoever makes them: the core stays silent or stands still (both above; fes PR 1077 is about them). The tests here are about other things. They note such a start, and make it again.
+TRIES = 10
+
+
+def gb_start(label, gid, package):
+    """Starts the entry with the package that it has now, which launch() does for the job's own only. Returns the log's length and gb_left() before the start that came up."""
+    for go in range(1, TRIES + 1):
         same_boot(label); at, left = logsize(), gb_left(); r = host.req("/api/v1/session/launch", {"game_id": gid, "target": "de25"}, timeout=300); LAST[0] = time.time()
-        said = kit(f"tail -c +{at + 1} {LOG}", binary=True).decode(errors="replace")
-        if r.get("state") == "active" or "the core has not taken the last GPO word" not in said: break
+        if r.get("state") == "active" or not (said := gb_silent(at)): break
         (OUT / f"{label}-silent-{go}.log").write_text(said); note("silent core", f"{label}, start {go}", None, json.dumps(r)[:300]); end = time.time() + 60
         while host.req("/api/v1/session").get("state") not in ("idle", "failed") and time.time() < end: time.sleep(2)
         time.sleep(5)
@@ -224,13 +236,15 @@ def gb_early(label, gid, package):
 
 def gb_session(label, gid, package, play):
     """One start and one Stop, with play(label) between them. Stop must have ended the core within the 15 s that the agent gives it. Returns what play returned, and how often the runtime left the save alone."""
-    at, left = logsize(), gb_left()
-    if package == PKG.stem: at = must(label, gid)
-    else: at, left = gb_early(label, gid, package)
-    got = play(label); t = time.monotonic(); ok = stop(label); secs = time.monotonic() - t; LAST[0] = time.time(); f = faults(at)
-    note("stop time", label, ok and secs < 15, f"{secs:.1f} s"); note("log", label, None if package == EARLY else not f, " | ".join(f)[:900] or "no fault lines")
-    if not ok: raise SystemExit(f"{label}: Stop failed, stopping for recovery")
-    time.sleep(3); shot(label + "-after"); (OUT / f"{label}-kernel.txt").write_text(kit("dmesg")); return got, gb_left() - left
+    for go in range(1, TRIES + 1):
+        at, left = gb_start(label, gid, package); got = play(label); still = isinstance(got, dict) and "model" in got and not got["model"] and gb_still(f"{label}-still-{go}")
+        t = time.monotonic(); ok = stop(label); secs = time.monotonic() - t; LAST[0] = time.time(); f = faults(at)
+        note("stop time", label, ok and secs < 15, f"{secs:.1f} s"); note("log", label, None if package == EARLY else not f, " | ".join(f)[:900] or "no fault lines")
+        if not ok: raise SystemExit(f"{label}: Stop failed, stopping for recovery")
+        time.sleep(3)
+        if not still: break
+        note("still core", f"{label}, try {go}", None, "it stayed on the Game Boy's boot screen, so once more")
+    shot(label + "-after"); (OUT / f"{label}-kernel.txt").write_text(kit("dmesg")); return got, gb_left() - left
 
 
 def gb4():
@@ -424,21 +438,35 @@ def own_pictures(n):
         except Exception: pass  # noqa: BLE001, S110
 
 
-def own_play(hands, label, slug, gid, busy=False):
-    """Finds the title with Home's search, starts it with one Enter and waits for the cartridge's verdict. With busy, the screen is asked for pictures at the same moment, so that some of the launcher's frames are refused. Returns the log offset and the screen."""
-    _, title, want = KCARTS[slug]; at = logsize(); seen = max([e["sequence"] for e in own_events()], default=0)
+def own_start(hands, label, title, busy):
+    """Finds the title with Home's search and starts it with one Enter. Returns the log offset, how many Enters it took, and the cartridge's screen, or none after a start that came to nothing (see TRIES), which is cleared away."""
+    at = logsize(); seen = max([e["sequence"] for e in own_events()], default=0)
     hands("key esc", "key esc", "key tab", gap=1); hands(*["key backspace 30"] * 24); hands("type " + title.lower()); time.sleep(3); hands("key enter"); time.sleep(4); shot(label + "-shelf"); r = None
     if busy: threading.Thread(target=own_pictures, args=(3,), daemon=True).start()
     for enters in range(1, 4):  # one must do; the others are there to learn more when it doesn't
-        hands("key enter"); end = time.time() + 25
-        while time.time() < end and not (r and r["model"]):
+        hands("key enter"); begun = time.time()
+        while (time.time() < begun + 25 or time.time() < begun + 60 and own("session").get("state") in ("launching", "stopping")) and not (r and r["model"]):
             time.sleep(1)
             try: r = gb_read(label)
             except Exception: r = None  # noqa: BLE001
-        if r and r["model"]: break
+        LAST[0] = time.time()
+        if r and r["model"]: return at, enters, r
+        if said := gb_silent(at):
+            (OUT / f"{label}.log").write_text(said); note("silent core", label, None, f"after {enters} Enter; session {own_idle(60)}"); time.sleep(5); shot(label + "-silent"); hands("key esc", gap=1); return at, enters, None  # Esc takes away the launcher's word of it
+        if own("session").get("state") == "active" and gb_still(label + "-still"):
+            own("session/stop", {}); note("still core", label, None, f"after {enters} Enter it stayed on the Game Boy's boot screen; stopped: {own_idle(40)}"); time.sleep(5); return at, enters, None
         shot(f"{label}-no-start-{enters}"); (OUT / f"{label}-no-start-{enters}.json").write_text(json.dumps({"session": own("session"), "events": own_events(seen)}, indent=1))
-    else: raise RuntimeError(f"{label}: no picture from the cartridge; session {own('session')}"[:600])
-    LAST[0] = time.time(); note("start", label + " with one Enter", enters == 1, json.dumps({"Enters": enters, "launcher's frames": own_frames(at)}))
+    raise RuntimeError(f"{label}: no picture from the cartridge; session {own('session')}"[:600])
+
+
+def own_play(hands, label, slug, gid, busy=False):
+    """Starts the title with one Enter and waits for the cartridge's verdict. With busy, the screen is asked for pictures at the same moment, so that some of the launcher's frames are refused. Returns the log offset and the screen."""
+    _, title, want = KCARTS[slug]; most = 0
+    for go in range(1, TRIES + 1):
+        at, enters, r = own_start(hands, label if go == 1 else f"{label}-try{go}", title, busy); most = max(most, enters)
+        if r: break
+    else: raise RuntimeError(f"{label}: {TRIES} starts came to nothing")
+    note("start", label + " with one Enter", most == 1, json.dumps({"Enters": most, "launcher's frames": own_frames(at)} | ({"starts": go} if go > 1 else {})))
     r = gb_settle(label, 30); note("start", label, r["ok"] and all(r[k] == v for k, v in want.items()), json.dumps(r))
     entry = own("library/local-core-entry", {"package_id": PKG.stem, "game_id": gid}); names = [m.get("name") for m in entry.get("media", [])]
     note("start", label + " file name", names == [f"{title}.{KCARTS[slug][0]}"], json.dumps(entry)[:600])

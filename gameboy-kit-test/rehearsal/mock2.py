@@ -1,4 +1,5 @@
-"""mock2.py: gb2() or, with JOB=gb5, gb5() against the real kit host (fogcast-api -kit on :18787) and a pretend launcher, core and PC host."""
+"""mock2.py: gb2() or, with JOB=gb5, gb5() against the real kit host (fogcast-api -kit on :18787) and a pretend launcher, core and PC host.
+SILENT=1,3: these starts leave the core silent. STILL=2: this one comes up, but stays on the Game Boy's boot screen. The test must note them and make them again."""
 import array, io, json, os, pathlib, re, subprocess, sys, time, traceback, urllib.error, urllib.parse, urllib.request, wave
 HERE = pathlib.Path(__file__).resolve().parent; sys.path.insert(0, str(HERE.parent)); G = pathlib.Path("/tmp/gb2"); os.environ["GB2"] = str(G); os.environ["C_KIT"] = "D25"
 SPEED = float(os.environ.get("SPEED", "5")); _t0 = time.time(); _time = time.time; _sleep = time.sleep; os.environ["SPEED"] = str(SPEED)
@@ -38,6 +39,7 @@ def screen(source):
     d = st(); g = d["game"]
     if not g and d.get("wall") and not d.get("core"): return wall(d)
     if not g or d["bench"] and source == "display": return png(1280, 720, bytes([20, 20, 40] * (1280 * 360) + [250, 220, 0] * (1280 * 360)))
+    if d.get("still"): return png(160, 144, b"\xf8\xfc\xf8" * (160 * 144), source == "display")  # the Game Boy's boot screen without its logo
     c = g == "colour"; f = int((_time() - d["t"]) * SPEED * 59.7); rnd = f // 60; n = d["starts"][g]; L = [""] * 18
     for r, t in {0: "FES GAME BOY TEST", 1: f"MODEL {'11' if c else '01'} SPEED {'FE' if c else 'FF'} V1", 3: "OAM DMA  OK", 4: "VRAM DMA " + ("OK" if c else "N/A"), 5: "HBL DMA  " + ("OK" if c else "N/A"), 7: "ROM BANKS 0008", 8: "READING   0004", 9: "BAD 0000 FIRST 0000", 10: f"ROUNDS    {rnd:04X}",
                  12: "SAVED RAM " + ("OK" if n > 1 else "NEW"), 13: f"STARTS    {n:04X}", 15: f"PADS {d['held']:02X} SEEN {d['seen']:02X}", 16: f"FRAMES    {f & 65535:04X}", 17: "RESULT " + ("PASS" if rnd else "RUNNING")}.items(): L[r] = t
@@ -74,7 +76,7 @@ def kit(cmd, data=None, timeout=60, binary=False):
     d = st(); m = re.search(r"-X (\w+) .*?api/v1/([^']*)", cmd); r = None
     if m:
         w, p = m.groups()
-        if p == "session": r = {"state": "active" if d["game"] else "idle"}
+        if p == "session": r = {"state": "active" if d["game"] else "launching" if d.get("failed") and _time() < d["failed"] else "idle"}
         elif p == "session/stop": d["game"] = None; S.write_text(json.dumps(d)); r = {"state": "idle"}
         elif p == "kit/local-cores": r = {"cores": [{"core_id": s["core_id"], "package_id": s["package_id"], "cartridge": True} for s in kitpk["selections"]]}
         elif p == "library/local-core-entry":

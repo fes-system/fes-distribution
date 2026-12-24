@@ -1,7 +1,7 @@
 """fakekit.py: a pretend J8G for feed_proof.py: the kit's own host and agent on port 28787, and fes_feed's files under /tmp/fk/root.
 HANG=n: the n-th load in pieces that comes late hangs (0: none). REVIVE=0: only the power switch helps. GONE=1: the kit is off the network after the hang. REFUSE=n: the host refuses the start after n loads.
 NOGAME=1: the game is not there. SILENT=5,9: at these starts the FPGA takes the core, but the core stays silent, and the Menu is loaded again.
-For clock_proof.py: SLOW=n: the n-th start runs at half speed. KEEPS=1: the new package can't be taken out again.
+For clock_proof.py: SLOW=n: the n-th start runs at half speed. STILL=n: it never gets past a picture that isn't the cartridge's. KEEPS=1: the new packages can't be taken out again. Every package but the old one reports its clocks.
 For kernel_proof.py (JOB=kernel) it starts through fakeboot.py. NOTREADY=1: its software does not come up on the new kernel. PIECES=n: the new kernel sends a core in n pieces. SAME=1: the software takes a kernel that its record does not name. ODD=1: the new kernel complains about something, ODD=mild: about something harmless. UPDATE=x: an OS image waits for the next start."""
 import hashlib, http.server, json, os, pathlib, random, shutil, struct, subprocess, sys, threading, time, uuid, zlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
@@ -11,12 +11,14 @@ KERNEL = os.environ.get("JOB") == "kernel"; NOTES = {x: f"{x} kernel\n" for x in
 if KERNEL: import fakeboot
 STORE = None
 if os.environ.get("JOB") == "leftovers": import fakestore as STORE
-K = {"kernel": "old", "up": 0, "state": "idle", "late": 0, "hung": False, "uncertain": False, "loads": 0, "starts": 0, "on": True, "boot": str(uuid.uuid4()), "entry": "0d" * 32, "packages": ["0d" * 32, "aa" * 32], "since": 0, "runs": None}
+K = {"kernel": "old", "up": 0, "state": "idle", "late": 0, "hung": False, "uncertain": False, "loads": 0, "starts": 0, "on": True, "boot": str(uuid.uuid4()), "entry": "0d" * 32, "packages": ["0d" * 32, "aa" * 32], "since": 0, "runs": None, "said": []}
 def uptime(): return float((R / "proc/uptime").read_text().split()[0])
 def screen():
     """The test cartridge's screen as a picture: it counts its frames since the start."""
+    still = str(K["starts"]) == os.environ.get("STILL")
     n = int((uptime() - K["since"]) * 59.7275 / (2 if str(K["starts"]) == os.environ.get("SLOW") else 1)); lines = [""] * 18
-    for r, x in {0: "FES GAME BOY TEST", 1: "MODEL 01 SPEED FF V1", 8: "READING   0004", 9: "BAD 0000 FIRST 0000", 13: f"STARTS    {K['starts']:04X}", 16: f"FRAMES    {n & 65535:04X}", 17: "RESULT RUNNING"}.items(): lines[r] = x
+    for r, x in {0: "FES GAME BOY TEST", 1: "MODEL 01 SPEED FF V1", 8: "READING   0004", 9: "BAD 0000 FIRST 0000", 13: f"STARTS    {K['starts']:04X}", 16: f"FRAMES    {n & 65535:04X}", 17: "RESULT RUNNING"}.items(): lines[r] = "" if still else x
+    if still: lines[7] = "    8  8  8  8"
     rows = b"".join(b"\0" + bytes(0 if glyph(lines[y // 8].ljust(20)[x // 8])[y % 8] >> (7 - x % 8) & 1 else 248 for x in range(160)) for y in range(144))
     part = lambda kind, d: struct.pack(">I", len(d)) + kind + d + struct.pack(">I", zlib.crc32(kind + d))
     return b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", 160, 144, 8, 0, 0, 0, 0)) + part(b"IDAT", zlib.compress(rows)) + part(b"IEND", b"")
@@ -69,13 +71,13 @@ class H(http.server.BaseHTTPRequestHandler):
         elif p == "/v1/status": s.out(200, {"state": "idle"})
         elif p == "/v1/kit/lease": s.out(200, {"state": "free"})
     def stream(s):
-        """What the network video page asks for: nothing while the kit is off, 503 until its launcher has been ready for a while, then pictures without end."""
+        """What the network video page asks for: nothing while the kit is off, 503 until its launcher has been ready for a while, then pictures without end, in chunks as Go sends them."""
         boot = K["boot"]
         if not K["on"]: s.close_connection = True; return
         if not K["up"] or time.time() - K["up"] < 5: s.out(503, {"error": {"code": "KIT_STARTING"}}); return
-        s.send_response(200); s.end_headers()
-        while K["on"] and K["up"] and K["boot"] == boot: s.wfile.write(bytes(65536)); time.sleep(0.1)
-        s.close_connection = True
+        s.protocol_version = "HTTP/1.1"; s.send_response(200); s.send_header("Transfer-Encoding", "chunked"); s.end_headers()
+        while K["on"] and K["up"] and K["boot"] == boot: s.wfile.write(b"10000\r\n" + bytes(65536) + b"\r\n"); time.sleep(0.1)
+        s.wfile.write(b"10000\r\n" + bytes(1000)); s.close_connection = True  # it ends in the middle of a picture
     def do_PUT(s):
         body = s.rfile.read(int(s.headers["Content-Length"]))
         if s.store(body): return
@@ -92,10 +94,14 @@ class H(http.server.BaseHTTPRequestHandler):
         body = s.rfile.read(int(s.headers.get("Content-Length", 0))); p = s.path; time.sleep(0.01)
         if p == "/api/v1/core-packages": new = hashlib.sha256(body).hexdigest(); K["packages"].append(new); s.out(201, {"package_id": new}); return
         if p.endswith("/launch") and K["loads"] == int(os.environ.get("REFUSE", "-1")): s.out(409, {"error": {"code": "BUSY"}}); return
-        if p.endswith("/launch"): K["starts"] += 1; K["since"] = uptime(); K["runs"] = K["entry"]
+        reports = K["entry"] != "0d" * 32
+        if p.endswith("/launch"):
+            K["starts"] += 1; K["since"] = uptime(); K["runs"] = K["entry"]
+            if reports and str(K["starts"]) not in os.environ.get("SILENT", "").split(","): K["said"] += ["P=05667c25", "P=20bf0402", "P=40000105"]
+            (R / "run/mister-runtime.events.json").write_text(json.dumps({"events": [{"kind": "core.uart", "detail": {"line": x, "overflow": False}} for x in K["said"]]}))
         if p.endswith("/launch") and str(K["starts"]) in os.environ.get("SILENT", "").split(","):
             load(2048000); time.sleep(0.3); load(1294336); time.sleep(0.3); load(1294336)
-            with open(R / "run/fogcast/software/supervisor.log", "a") as f: f.write("mister-runtime operation=load_core phase=failure system= core=mister.gameboy error=io_failed message=deadline exceeded: the core has not taken the last GPO word, GPO 0x00000000\n")
+            with open(R / "run/fogcast/software/supervisor.log", "a") as f: f.write("mister-runtime operation=load_core phase=failure system= core=mister.gameboy error=io_failed message=deadline exceeded: the core has not " + ("acknowledged a word, GPI 0x2acc0025" if reports else "taken the last GPO word, GPO 0x00000000") + "\n")
             s.out(500, {"error": {"code": "MISTER_UNAVAILABLE", "message": "MiSTer is unavailable"}}); return
         if p.endswith("/launch"): ok = load(2048000); K["state"] = "active" if ok else "failed"; s.out(200 if ok else 502, {"state": K["state"]})
         elif p.endswith("/stop"): ok = load(1294336); K["state"] = "idle" if ok else "failed"; s.out(200 if ok else 502, {"state": K["state"]})

@@ -28,7 +28,8 @@ ARGS=(--run-dir /tmp/fk/run --fes /tmp/fk/fes --game fpga-grey) MODULE=(--module
 case "$JOB" in
 leftovers) RUN=($H/../leftovers.py "${ARGS[@]}" ${LOOK:+--look});;
 kernel) RUN=($H/kernel.py "${ARGS[@]}" --kernel /tmp/fk/kernel --starts "${STARTS:-4}");;
-clock) echo core > /tmp/fk/new; new=$(sha256sum < /tmp/fk/new | cut -d' ' -f1); mv /tmp/fk/new /tmp/fk/$new.fcore; RUN=($H/../clock_proof.py "${ARGS[@]}" "${MODULE[@]}" --package /tmp/fk/$new.fcore --old ${OLD:-$(printf '0d%.0s' {1..32})});;
+clock) RUN=($H/../clock_proof.py "${ARGS[@]}" "${MODULE[@]}" --old ${OLD:-$(printf '0d%.0s' {1..32})} --rounds "${ROUNDS:-old 2, a 3, b 2, a 1}" ${MUST:+--must $MUST})
+	for x in a b; do echo "core $x" > /tmp/fk/new; new=$(sha256sum < /tmp/fk/new | cut -d' ' -f1); mv /tmp/fk/new /tmp/fk/$new.fcore; RUN+=(--package $x=/tmp/fk/$new.fcore); done;;
 *) RUN=($H/../feed_proof.py "${ARGS[@]}" "${MODULE[@]}"); [ -z "$ONLY" ] || RUN+=(--only "$ONLY");;
 esac
 python3 -B "${RUN[@]}" & P=$!
