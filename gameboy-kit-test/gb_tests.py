@@ -151,7 +151,8 @@ def gb_facts():
                       "host-api": "for u in session library/scan 'games?limit=3' kit/local-cores settings; do echo \"== $u\"; curl -s -m 10 http://127.0.0.1:8787/api/v1/$u | sed 's/\\(token[a-z_]*\": *\"\\)[^\"]*/\\1-/gI' | head -c 4000; echo; done", "space": f"df -h {root} /tmp"}.items():
         try: (OUT / f"kit-{name}.txt").write_text(kit(cmd, timeout=60))
         except Exception as e: note("facts", name, None, repr(e)[:150])  # noqa: BLE001
-    guard("facts", "home", gb_frame, "kit-home", "display")
+    try: gb_frame("kit-home", "display")
+    except Exception as e: note("facts", "home", None, repr(e)[:150])  # noqa: BLE001
 
 
 def gb1():
