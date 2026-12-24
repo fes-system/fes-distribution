@@ -37,7 +37,9 @@ import threading
 import time
 
 KSSH = os.environ.get("DE25_KSSH", "/home/deano/lander-hilq/kits/kssh")
-KIT, SERIAL, KIT_ID, MAC, PORT = "D25", "TRWU8J8G", "de25-j8g", "02:69:84:5a:00:43", "3-11.1"
+J8G, PORT = "TRWU8J8G", "3-11.1"  # the one kit that fes_feed may go into, and where its USB cable is
+SERIAL = os.environ.get("DE25_SERIAL", J8G)  # the kit that the queue gave us, with the names that the queue has for it
+KIT, KIT_ID = SERIAL[-3:], f"de25-{SERIAL[-3:].lower()}"
 QUARTUS = pathlib.Path("/data/altera_pro/26.3/quartus/bin")
 P = "/sys/module/fes_feed/parameters"
 CORE = "/run/fes-de25-firmware/fes-runtime-core.rbf"  # where the kit's software keeps the core that is loaded
@@ -189,7 +191,7 @@ def record(name, cmd):
 
 def jtag(name):
     """The controller's own word about its state over the USB cable. It changes nothing."""
-    if not ARGS.jtag:
+    if not ARGS.jtag or SERIAL != J8G:
         return
     usb = pathlib.Path(f"/sys/bus/usb/devices/{PORT}/serial")
     if not usb.exists() or usb.read_text().strip() != SERIAL:
@@ -298,7 +300,7 @@ def snapshot(name):
     agent, status, lease = (json.loads(kit(AGENT + path)) for path in ("/v1/health", "/v1/status", "/v1/kit/lease"))
     native = kit(NATIVE)
     host = {"ready": True, "target": {"reachable": True, "connection": {"target_id": agent.get("target_id"), "boot_id": agent.get("boot_id")}} | {k: agent.get(k) for k in ("ready", "artifacts", "software", "api_version")}}
-    state = {"kit": KIT_ID, "serial": SERIAL if f"mac={MAC}" in native else "", "target_id": agent.get("target_id"), "boot_id": agent.get("boot_id"), "host_health": host, "agent_health": agent,
+    state = {"kit": KIT_ID, "serial": SERIAL if agent.get("target_id") == json.loads(RECORD.read_text())["target_id"] else "", "target_id": agent.get("target_id"), "boot_id": agent.get("boot_id"), "host_health": host, "agent_health": agent,
              "agent_status": status, "lease": lease, "native_readonly": native, "native_sha256": hashlib.sha256(native.encode()).hexdigest()}
     note(f"out/{name}", json.dumps(state, indent=1, sort_keys=True))
     return state
@@ -347,10 +349,12 @@ def preflight(*games):
     """Reads only. What the test needs must be there before anything changes."""
     if os.environ.get("DE25_SERIAL") != SERIAL or os.environ.get("DE25_POOL_HELD") != "1":
         raise Preflight(f"not started by the kit queue for {SERIAL}")
+    if SERIAL != J8G and not ARGS.plain:
+        raise Preflight(f"this job is for J8G, not for {KIT}")
     facts = kit("cat /sys/class/net/eth0/address /proc/version /proc/uptime /proc/sys/kernel/printk; cat /sys/class/fpga_manager/fpga0/name /sys/class/fpga_manager/fpga0/state; grep -c . /proc/modules; "
                 f"for c in insmod rmmod curl mount sha256sum; do command -v $c || echo MISSING $c; done; ls -la {CORE}; dmesg | grep -c 'claim failed' || true")
     note("kit-facts.txt", facts)
-    if not facts.startswith(MAC) or "MISSING" in facts or "6.12.11-fes-de25-owner" not in facts or "operating" not in facts:
+    if "MISSING" in facts or "6.12.11-fes-de25-owner" not in facts or "operating" not in facts:
         raise Preflight("the kit is not as expected: " + " | ".join(facts.splitlines())[:600])
     if kit("grep fes_feed /proc/modules || true").strip():
         raise Preflight("fes_feed is in the kernel already")
@@ -418,7 +422,7 @@ def main(test=feed_test, check=lambda: None, undo=lambda: None):
     """One job in the kit queue. check() may refuse the kit before anything changes, and undo() puts back what test() changed, also after an error."""
     say(f"{pathlib.Path(sys.argv[0]).stem} on {SERIAL}, claim {TOKEN}")
     try:
-        if hashlib.sha256(ARGS.module.read_bytes()).hexdigest() != ARGS.sha256:
+        if ARGS.module and hashlib.sha256(ARGS.module.read_bytes()).hexdigest() != ARGS.sha256:
             raise Preflight("fes_feed.ko is another file")
         before = preflight(*filter(None, [ARGS.game]))
         check()
@@ -448,7 +452,7 @@ def main(test=feed_test, check=lambda: None, undo=lambda: None):
             tried("restart", kit, "reboot", timeout=30)
             alive = wait_restart(old, 420)
         if not alive:
-            say("WAITING FOR THE POWER SWITCH: J8G off, 10 seconds, on")
+            say(f"WAITING FOR THE POWER SWITCH: {KIT} off, 10 seconds, on")
             if not wait_restart(old, 8 * 3600):
                 say("nobody switched the kit within 8 hours")
                 return 1
@@ -481,15 +485,15 @@ def arguments(text, game=True):
     parser.add_argument("--fes", type=pathlib.Path, required=True, help="a checkout of fes, for its restore check")
     if game:
         parser.add_argument("--game", required=True, help="the ID of a game that is on the kit")
-    parser.set_defaults(game="")
+    parser.set_defaults(game="", plain=False)
     parser.add_argument("--silent-limit", type=int, default=60, help="end the test when the core stayed silent more often than this")
     return parser
 
 
-def feeding(parser):
-    """Those of the jobs that put fes_feed into the kit's kernel."""
-    parser.add_argument("--module", type=pathlib.Path, required=True)
-    parser.add_argument("--sha256", required=True, help="of the module")
+def feeding(parser, always=True):
+    """Those of the jobs that put fes_feed into the kit's kernel. With always=False a job can do without it."""
+    parser.add_argument("--module", type=pathlib.Path, required=always)
+    parser.add_argument("--sha256", required=always, help="of the module")
     parser.add_argument("--serial-log", type=pathlib.Path, help="our recorder of the kit's serial console; it runs along")
     parser.add_argument("--jtag", action="store_true", help="read the state over the USB cable after a hang")
     return parser

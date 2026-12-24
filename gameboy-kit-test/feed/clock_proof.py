@@ -12,6 +12,9 @@ its own, whose entry goes from package to package. Only the cartridge's file, 12
 the kit's own clean-up. Rounds take turns, so that all packages see the same kit. Meanwhile fes_feed hands every core over whole,
 because the kernel's own way can hang the FPGA (fes issue 96).
 
+With --plain in place of --module and --sha256 it is an ordinary kit test: the kernel hands the cores over in its own way, and any
+DE25 kit will do, so the queue needs no --kit. With the kernel before fes PR 1070 every load can then hang that kit, about 1 in 1,000.
+
 A start ends in one of these ways:
 
     silent        the FPGA took the core, but its clock stands still, and after 10 s the kit's software gives up
@@ -153,15 +156,16 @@ def result():
 
 def clock():
     try:
-        job.driver()
-        job.settings({"whole": 1})
+        if not ARGS.plain:
+            job.driver()
+            job.settings({"whole": 1})
         game = bring()
         for n, (name, starts) in enumerate(ROUNDS, 1):
             move(game, PACKAGES[name])
             job.LOOKS.clear()
             phase = f"{n} {name}"
             try:
-                job.pairs(phase, starts, {"whole": 1}, "look", game)
+                job.pairs(phase, starts, {} if ARGS.plain else {"whole": 1}, "look", game)
             finally:
                 job.tried("the pictures", look, phase, name, PACKAGES[name])
     finally:
@@ -174,13 +178,16 @@ def named(text):
 
 
 if __name__ == "__main__":
-    options = job.feeding(job.arguments(__doc__, game=False))
+    options = job.feeding(job.arguments(__doc__, game=False), always=False)
+    options.add_argument("--plain", action="store_true", help="an ordinary kit test, without fes_feed, on any DE25 kit")
     options.add_argument("--package", type=named, action="append", required=True, help="NAME=FILE: a package, the file named after its ID; can come several times")
     options.add_argument("--rounds", required=True, help="which package is started how often, in this order: \"NAME 5, OTHER 15, ...\"")
     options.add_argument("--must", help="the package that must run in every start")
     ARGS = options.parse_args()
     PACKAGES, ROUNDS = {name: file.stem for name, file in ARGS.package}, [(x.split()[0], int(x.split()[1])) for x in ARGS.rounds.split(",")]
     OUT, BEFORE, STARTS = ARGS.run_dir.resolve(), {}, []
+    if bool(ARGS.plain) == bool(ARGS.module) or bool(ARGS.module) != bool(ARGS.sha256):
+        options.error("either --plain, or --module with --sha256")
     if unknown := {*dict(ROUNDS), *filter(None, [ARGS.must])} - {*PACKAGES} or {str(x) for _, x in ARGS.package if not x.is_file()}:
         options.error(f"no such package: {sorted(unknown)}")
     job.run(ARGS, test=clock, check=check, undo=put_back)

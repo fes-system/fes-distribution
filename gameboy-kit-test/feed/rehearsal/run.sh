@@ -1,8 +1,8 @@
 #!/bin/bash
 # run.sh [VAR=value ...]: plays feed_proof.py against the pretend kit, with JOB=clock clock_proof.py, with JOB=kernel kernel_proof.py, or with JOB=leftovers leftovers.py (LOOK=1: only a look).
-# STOP=n: somebody stops the job after n seconds. The other settings are in fakekit.py, fakeboot.py and fakestore.py.
+# STOP=n: somebody stops the job after n seconds. SERIAL=TRWU8CBL: another kit; JOB=clock PLAIN=1: without the driver. The other settings are in fakekit.py, fakeboot.py and fakestore.py.
 H=$(cd "$(dirname "$0")" && pwd); rm -rf /tmp/fk; mkdir -p /tmp/fk/bin /tmp/fk/root /tmp/fk/kernel /tmp/fk/fes/scripts/powerboat; cp $H/fakessh /tmp/fk/kssh; chmod +x /tmp/fk/kssh; F=${FES:?the fes checkout}
-for x in "$@"; do export "$x"; done
+export SERIAL=TRWU8J8G; for x in "$@"; do export "$x"; done
 fake() { printf '#!/bin/bash\n%s\n' "$2" > /tmp/fk/bin/$1; chmod +x /tmp/fk/bin/$1; }
 fake insmod 'P=/tmp/fk/root/sys/module/fes_feed/parameters; mkdir -p $P; cd $P; for f in whole after pause_us random_us hog_us; do echo 0 > $f; done; echo 512 > piece_kib; echo 5000 > rest_us; echo "load 0: 0 bytes in pieces result 0:" > last; echo "nothing asked" > ask; echo "fes_feed 20480 0 - Live" > /tmp/fk/root/proc/modules'
 fake rmmod 'rm -rf /tmp/fk/root/sys/module/fes_feed; : > /tmp/fk/root/proc/modules'; fake reboot 'curl -s -X POST http://127.0.0.1:28787/fake/reboot > /dev/null &'; fake sync true; fake pidof 'cat /tmp/fk/root/launcher'; fake dmesg 'cat /tmp/fk/root/dmesg'
@@ -22,14 +22,14 @@ python3 - > /tmp/fk/record.json <<'PY'
 import hashlib, json, os, subprocess, re, pathlib
 src = pathlib.Path("/home/user/fes-distribution/gameboy-kit-test/feed/feed_proof.py").read_text(); ns = {}; exec(src[src.index("NATIVE = "):src.index("AGENT = ")], ns)
 native = subprocess.run(["/tmp/fk/kssh", "D25", ns["NATIVE"]], capture_output=True, text=True).stdout
-print(json.dumps({"schema": 1, "kit_id": "de25-j8g", "serial": "TRWU8J8G", "target_id": "e2a51a4f-bae2-4041-a4e4-51f6774d4e45", "image_sha256": "ab" * 32, "kit_sw": "8dc8425c" if os.environ.get("OFFRECORD") else "05783db8", "boot_id": re.search("boot_id=(.*)", native)[1], "baseline_state_sha256": hashlib.sha256(native.encode()).hexdigest()}))
+print(json.dumps({"schema": 1, "kit_id": "de25-" + os.environ["SERIAL"][-3:].lower(), "serial": os.environ["SERIAL"], "target_id": "e2a51a4f-bae2-4041-a4e4-51f6774d4e45", "image_sha256": "ab" * 32, "kit_sw": "8dc8425c" if os.environ.get("OFFRECORD") else "05783db8", "boot_id": re.search("boot_id=(.*)", native)[1], "baseline_state_sha256": hashlib.sha256(native.encode()).hexdigest()}))
 PY
-export DE25_KSSH=/tmp/fk/kssh DE25_SERIAL=TRWU8J8G DE25_POOL_HELD=1 DE25_CLAIM_TOKEN=token DE25_RESTORE_BASELINE=/tmp/fk/record.json DE25_UART_LOCK=/tmp/fk/uart.lock
+export DE25_KSSH=/tmp/fk/kssh DE25_SERIAL=$SERIAL DE25_POOL_HELD=1 DE25_CLAIM_TOKEN=token DE25_RESTORE_BASELINE=/tmp/fk/record.json DE25_UART_LOCK=/tmp/fk/uart.lock
 ARGS=(--run-dir /tmp/fk/run --fes /tmp/fk/fes --game fpga-grey) MODULE=(--module /tmp/fk/fes_feed.ko --sha256 $(sha256sum < /tmp/fk/fes_feed.ko | cut -d' ' -f1)); [ -z "$LIMIT" ] || ARGS+=(--silent-limit "$LIMIT")
 case "$JOB" in
 leftovers) RUN=($H/../leftovers.py "${ARGS[@]}" ${LOOK:+--look});;
 kernel) RUN=($H/kernel.py "${ARGS[@]}" --kernel /tmp/fk/kernel --starts "${STARTS:-4}");;
-clock) RUN=($H/../clock_proof.py --run-dir /tmp/fk/run --fes /tmp/fk/fes "${MODULE[@]}" ${LIMIT:+--silent-limit $LIMIT} --rounds "${ROUNDS:-old 2, a 3, b 2, a 1}" ${MUST:+--must $MUST})
+clock) [ -z "$PLAIN" ] || MODULE=(--plain); RUN=($H/../clock_proof.py --run-dir /tmp/fk/run --fes /tmp/fk/fes "${MODULE[@]}" ${LIMIT:+--silent-limit $LIMIT} --rounds "${ROUNDS:-old 2, a 3, b 2, a 1}" ${MUST:+--must $MUST})
 	for x in old a b; do RUN+=(--package $x=/tmp/fk/$(package $x).fcore); done;;
 *) RUN=($H/../feed_proof.py "${ARGS[@]}" "${MODULE[@]}"); [ -z "$ONLY" ] || RUN+=(--only "$ONLY");;
 esac
