@@ -81,8 +81,7 @@ class Console:
     def __init__(self):
         if not held(UART_LOCK):
             raise job.Preflight(f"the kit queue does not hold {UART_LOCK} for this job")
-        self.tool = job.load_tool(ARGS.fes / "scripts/de25_serial_recovery.py")
-        self.fd, _ = self.tool.open_j8g(writable=True)  # it refuses every port but J8G's
+        self.fd, _ = job.load_tool(ARGS.fes / "scripts/de25_serial_recovery.py").open_j8g(writable=True)  # it refuses every port but J8G's
         if others := users(self.fd):
             raise job.Preflight(f"other programs have the serial console open: {sorted(others)}")
         fcntl.ioctl(self.fd, termios.TIOCEXCL)  # and nobody else gets it until this job ends
@@ -330,8 +329,7 @@ def look():
 def back(console):
     """The kit's own kernel again. Every start takes it, so this only has to bring about a start."""
     ways = [("the kit's own restart", lambda: kernel() == NEW["kernel_notes_sha256"], lambda: job.kit("reboot", timeout=30)),
-            ("U-Boot's reset", console.at_prompt, console.reset),
-            ("the restart key of the serial console", lambda: True, lambda: console.tool.sysrq_reboot(console.fd))]
+            ("U-Boot's reset", console.at_prompt, console.reset)]
     # A start that is under way comes first: until the kit is on the network, U-Boot waits, or the console is silent for 90 s.
     while not kernel() and not console.at_prompt() and time.time() - console.heard < 90:
         time.sleep(3)

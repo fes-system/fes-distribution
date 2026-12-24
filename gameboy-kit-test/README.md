@@ -145,7 +145,7 @@ into its own kernel and the file goes. Its head has the command and the reasons.
 
 `JOB=kernel` rehearses that with `run.sh`: the pretend kit restarts through a real U-Boot on an emulated board (Ubuntu's
 `u-boot-qemu`, with `mtools`). `MISS=1` loses the key that stops the countdown, `DEAF=1` a typed character. With `DEAD=1` the new
-kernel never comes on the network until somebody switches the kit off and on, with `DEAD=key` until the console's restart key.
+kernel never comes on the network until somebody switches the kit off and on.
 `NOTREADY=1`: the software does not come up. `PIECES=3`: cores go out in pieces. `SAME=1`: the software takes a kernel that its
 record does not name. `ODD=1`: the new kernel complains about something. Each must end as FAIL with the kit put back. It must
 pass with `ODD=mild`, a complaint that only gets listed, and with `SILENT=2`, a core that stays silent at one start. With

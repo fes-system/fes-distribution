@@ -1,7 +1,7 @@
 """fakeboot.py: the pretend kit's start, for kernel_proof.py. Its serial console is a pty whose name is in /tmp/fk/tty.
 A start prints what J8G prints. In place of the U-Boot that starts Linux runs a real one: Ubuntu's u-boot-qemu on an emulated board, with the pretend card's FAT files on its disk.
 In the first start only, MISS=1: nothing stops U-Boot's countdown, its input is lost. DEAF=1: U-Boot loses a character in the middle.
-DEAD=1: the new kernel never comes on the network, and only the power switch helps. DEAD=key: the restart key of the serial console helps."""
+DEAD=1: the new kernel never comes on the network, and only the power switch helps."""
 import os, pathlib, pty, select, subprocess, threading, time
 
 R = pathlib.Path("/tmp/fk/root"); FAT = R / "media/fat"; DISK = pathlib.Path("/tmp/fk/card.img")
@@ -54,8 +54,5 @@ def boot(why, started):
     new = b"Starting kernel" in seen; u.kill()
     if not new and stopped: return boot("Warm", started)  # `reset` at the prompt
     if not new: out(b"Executing script at 81000000\nStarting kernel ...\n")
-    if new and os.environ.get("DEAD"):
-        while os.environ["DEAD"] == "key":
-            if b"b" in os.read(master, 4096): return boot("Warm", started)
-        return None
+    if new and os.environ.get("DEAD"): return None
     time.sleep(1); out(b"[    0.000000] Booting Linux\n"); started(new)
