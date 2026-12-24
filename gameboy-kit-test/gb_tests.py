@@ -198,6 +198,11 @@ def gb_left():
     return sum(e["kind"] == "mister_shell.save" and "never finished reading" in e.get("detail", {}).get("message", "") for e in events)
 
 
+def gb_trace(on):
+    """The kernel's own messages about each step of an FPGA load, on or off."""
+    kit("d=/sys/kernel/debug; [ -e $d/dynamic_debug ] || mount -t debugfs none $d; for f in stratix10-svc.c stratix10-soc.c; do echo \"file $f %sp\" > $d/dynamic_debug/control; done" % ("+" if on else "-"))
+
+
 def gb_session(label, gid, package, play):
     """One start and one Stop, with play(label) between them. Stop must have ended the core within the 15 s that the agent gives it. Returns what play returned, and how often the runtime left the save alone."""
     at, left = logsize(), gb_left()
@@ -208,7 +213,7 @@ def gb_session(label, gid, package, play):
     got = play(label); t = time.monotonic(); ok = stop(label); secs = time.monotonic() - t; LAST[0] = time.time(); f = faults(at)
     note("stop time", label, ok and secs < 15, f"{secs:.1f} s"); note("log", label, None if package == EARLY else not f, " | ".join(f)[:900] or "no fault lines")
     if not ok: raise SystemExit(f"{label}: Stop failed, stopping for recovery")
-    time.sleep(3); shot(label + "-after"); return got, gb_left() - left
+    time.sleep(3); shot(label + "-after"); (OUT / f"{label}-kernel.txt").write_text(kit("dmesg")); return got, gb_left() - left
 
 
 def gb4():
@@ -221,8 +226,9 @@ def gb4():
         rc, _, text = host.cli("core-select", gid, old, package)
         if rc: raise RuntimeError(f"core-select {package[:8]}: {text[:300]}")
     settle = lambda x: gb_settle(x, wait); at_once = lambda x: None; look = lambda x: (time.sleep(12), shot(x), fields())[2]; starts = lambda r: int(r["starts"], 16)  # noqa: E731
-    clean = manifest(); a, n = gb_session("first", gid, PKG.stem, settle); saved = manifest(); mine = [p for p in saved if saved[p] != clean.get(p)]
+    guard("kernel", "trace on", gb_trace, True); clean = manifest(); a, n = gb_session("first", gid, PKG.stem, settle); saved = manifest(); mine = [p for p in saved if saved[p] != clean.get(p)]
     note("save", "first", right(a) and a["saved"] == "NEW" and mine and not n, json.dumps({"screen": a, "files": mine}))
+    guard("kernel", "trace off", gb_trace, False)  # one start and Stop is enough to see where a load's time goes
     use(EARLY, PKG.stem)
     for label, play in (("stuck", look), ("stuck-at-once", at_once)):
         got, n = gb_session(label, gid, EARLY, play); now = manifest(); other = sorted(p for p in {*now, *saved} if now.get(p) != saved.get(p))

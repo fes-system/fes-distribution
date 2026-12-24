@@ -57,6 +57,7 @@ Color cartridge. One library entry goes from package to package, so the save sta
 pinned package make the save. Then two sessions on the early package, one stopped after 12 s and one at once: each Stop must be
 over within 15 s, change no file of the kit's save folder, and leave the runtime's word for it in
 `/run/mister-runtime.events.json`. Then the pinned package again: the save must be back, also after a Stop right after the start.
+The kernel's debug messages of the FPGA loader are on for the first session, whose `first-kernel.txt` shows where a load's 2.1 s go.
 
 `gb2()` is the test from the kit itself: of fes PR 1013 first, now of PR 1028, which gives a running game the Select button.
 It needs the kit software of the PR's head and `cart/kithand`:

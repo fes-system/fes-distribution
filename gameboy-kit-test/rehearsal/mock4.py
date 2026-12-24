@@ -51,7 +51,11 @@ def stop(label):
         if os.environ.get("LOSE"): kits["save"] = "zeros"
     elif time.time() - kits["t"] > 4: kits["saves"] += 1; kits["save"] = f"save{kits['saves']}"
     time.sleep(3); kits["runs"] = None; return note("stop", label, True, "idle")
-def kit(cmd, data=None, timeout=60, binary=False): assert cmd == "cat /run/mister-runtime.events.json"; return json.dumps({"events": kits["events"]})
+def kit(cmd, data=None, timeout=60, binary=False):
+    if cmd == "cat /run/mister-runtime.events.json": return json.dumps({"events": kits["events"]})
+    assert cmd == "dmesg" or "dynamic_debug/control" in cmd and not subprocess.run(["sh", "-n", "-c", cmd]).returncode, cmd
+    if cmd != "dmesg": print("   kit", cmd)
+    return "[ 1.0] kernel\n"
 def manifest(): return {"./other": "1"} | ({"./mister.gameboy/save": kits["save"]} if kits["save"] else {})
 def shot(label, video=None): return {"colours": 5}
 def fields(): return {"state": "active", "source_frames_observed": 0}
