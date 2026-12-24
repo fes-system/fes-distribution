@@ -167,18 +167,23 @@ def gb_facts():
     except Exception as e: note("facts", "home", None, repr(e)[:150])  # noqa: BLE001
 
 
-def gb1():
+def gb1(carts=tuple(CARTS), acid=tuple(ACID)):
     guard("facts", "kit", gb_facts); games = {}
     for i, line in enumerate(x for x in (K / DIR / "games.txt").read_text().splitlines() if x.strip()):
         system, title = line.split("\t"); games[f"game{i + 1}-{re.sub('[^a-z0-9]+', '-', title.lower()).strip('-')[:24]}"] = (system, title)
-    found = gb_find({s: v[:2] for s, v in CARTS.items()} | {s: v[:2] for s, v in ACID.items()} | games)
-    for slug in CARTS:
+    found = gb_find({s: CARTS[s][:2] for s in carts} | {s: ACID[s][:2] for s in acid} | games)
+    for slug in carts:
         if found[slug]: guard("cartridge", slug, gb_cart, slug, found[slug])
-    for slug, (_, _, ref) in ACID.items():
-        if found[slug]: guard("picture", slug, gb_acid, slug, found[slug], ref)
+    for slug in acid:
+        if found[slug]: guard("picture", slug, gb_acid, slug, found[slug], ACID[slug][2])
     for slug in games:
         if found[slug]: guard("game", slug, gb_game, slug, found[slug])
     time.sleep(5); s = shot("home"); note("home", "Home after the last Stop", bool(s) and s["colours"] > 2, json.dumps(s))
+
+
+def gb1c():
+    """The Color cartridge alone, for the frame rate that the second run lost to a fault in net.py."""
+    gb1(("gbc-test",), ())
 
 
 OWN = "http://127.0.0.1:8787/api/v1/"  # the kit's own host
