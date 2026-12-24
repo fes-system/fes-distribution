@@ -1,7 +1,9 @@
 """gb_tests.py: the Game Boy kit jobs. net.py runs this file in its own namespace, so host, kit, note, press, must, done, pace, recorder and the rest are the harness's.
 
 gb1: our two test cartridges (a .gb and a .gbc), the two acid2 pictures and a few real games, all over the network.
-gb2: fes PR 1013 on the kit itself. The kit's own host scans two small test cartridges, its own screen finds and starts them, and a keyboard and a pad made on the kit (kithand) do what a person would. It puts everything back."""
+gb2: from the kit itself, for fes PRs 1013 and 1028. The kit's own host scans two small test cartridges, its own screen finds and starts them, and a keyboard and a pad made on the kit (kithand) do what a person would. It puts everything back.
+gb4: fes PR 1036, Stop with a core that never finishes reading its save.
+gb5: fes PR 1037, the game count on the SYSTEMS wall, with gb2's folders and hands."""
 import hashlib
 import math
 import os
@@ -187,11 +189,54 @@ def gb1c():
     gb1(("gbc-test",), ())
 
 
+EARLY = "3719812d4a9240191b792aa12fcfdabcd71e580a00837049de2befec8faed72d"  # our second package: with the Color cartridge it never finishes reading its save
+
+
+def gb_left():
+    """How often the runtime has said that a core never finished reading its save, so that the last one stays."""
+    events = json.loads(kit("cat /run/mister-runtime.events.json"))["events"]
+    return sum(e["kind"] == "mister_shell.save" and "never finished reading" in e.get("detail", {}).get("message", "") for e in events)
+
+
+def gb_session(label, gid, package, play):
+    """One start and one Stop, with play(label) between them. Stop must have ended the core within the 15 s that the agent gives it. Returns what play returned, and how often the runtime left the save alone."""
+    at, left = logsize(), gb_left()
+    if package == PKG.stem: at = must(label, gid)
+    else:  # launch() takes the job's own package only
+        ok = _launch0(label, gid, ME); LAST[0] = time.time(); runs = (host.req("/api/v1/session").get("core_package") or {}).get("package_id")
+        if not ok or runs != package: raise SystemExit(f"{label}: load failed or another package ({runs}), stopping for recovery")
+    got = play(label); t = time.monotonic(); ok = stop(label); secs = time.monotonic() - t; LAST[0] = time.time(); f = faults(at)
+    note("stop time", label, ok and secs < 15, f"{secs:.1f} s"); note("log", label, None if package == EARLY else not f, " | ".join(f)[:900] or "no fault lines")
+    if not ok: raise SystemExit(f"{label}: Stop failed, stopping for recovery")
+    time.sleep(3); shot(label + "-after"); return got, gb_left() - left
+
+
+def gb4():
+    """fes PR 1036: Stop ends a core that never finishes reading its save, and leaves that save alone. An early package is such a core. The pinned one saves as before, also when Stop comes right after the start."""
+    slug = "gbc-test"; system, title, want, wait, _ = CARTS[slug]; right = lambda r: r["ok"] and all(r[k] == v for k, v in want.items())  # noqa: E731
+    gid = gb_find({slug: (system, title)})[slug]; rc, _, text = host.cli("core-install", str(W / "pkg1" / f"{EARLY}.fcore")); note("kit", "early package on the PC host", not rc, text[:300])
+    if rc or not gid: return
+
+    def use(package, old):
+        rc, _, text = host.cli("core-select", gid, old, package)
+        if rc: raise RuntimeError(f"core-select {package[:8]}: {text[:300]}")
+    settle = lambda x: gb_settle(x, wait); at_once = lambda x: None; look = lambda x: (time.sleep(12), shot(x), fields())[2]; starts = lambda r: int(r["starts"], 16)  # noqa: E731
+    clean = manifest(); a, n = gb_session("first", gid, PKG.stem, settle); saved = manifest(); mine = [p for p in saved if saved[p] != clean.get(p)]
+    note("save", "first", right(a) and a["saved"] == "NEW" and mine and not n, json.dumps({"screen": a, "files": mine}))
+    use(EARLY, PKG.stem)
+    for label, play in (("stuck", look), ("stuck-at-once", at_once)):
+        got, n = gb_session(label, gid, EARLY, play); now = manifest(); other = sorted(p for p in {*now, *saved} if now.get(p) != saved.get(p))
+        note("save", label, not other and n == 1, json.dumps({"files changed": other, "times the runtime left the save alone": n, "the core": got}))
+    use(PKG.stem, EARLY); b, n = gb_session("again", gid, PKG.stem, settle); note("save", "again", right(b) and b["saved"] == "OK" and starts(b) == starts(a) + 1 and not n, json.dumps(b))
+    _, n = gb_session("at-once", gid, PKG.stem, at_once); note("save", "at-once", not n, "Stop right after the start"); c, n = gb_session("last", gid, PKG.stem, settle)
+    # The start before may have ended before the cartridge counted it.
+    note("save", "last", right(c) and c["saved"] == "OK" and starts(c) - starts(b) in (1, 2) and not n, json.dumps(c)); time.sleep(5); s = shot("home"); note("home", "Home after the last Stop", bool(s) and s["colours"] > 2, json.dumps(s))
+
+
 OWN = "http://127.0.0.1:8787/api/v1/"  # the kit's own host
 KGAMES = "/run/fogcast/fesdata3/gb2-test-games"
 KCARTS = {"grey": ("gb", "FES Grey Test", {"model": "01", "speed": "FF", "vram": "N/A", "hbl": "N/A", "banks": "0008"}),
           "colour": ("gbc", "FES Colour Test", {"model": "11", "speed": "FE", "vram": "OK", "hbl": "OK", "banks": "0008"})}
-LEFT = {"grey": "fpga-fes-grey-test-ef55f3306188", "colour": "fpga-fes-colour-test-4903a6c87a49"}  # job gb2 left these two on J8G
 # What the catalog will say about this core. Without it the launcher takes the core for one nobody described and pairs no cartridge with it.
 RECORD = {"source_id": "official", "core": {"core_id": "mister.gameboy", "system": "gb", "family_id": "gb", "label": "Game Boy", "description": "Game Boy, Game Boy Color and MegaDuck", "core_class": "handheld", "origin": "mister-port",
           "standing": "experimental", "release_scope": "v2", "version": "1", "license": "GPL-3.0-only", "media_profile": {"extensions": [".gbc", ".gb", ".bin"], "requires_media": True, "supports_saves": True}, "presentation": {"family_label": "Game Boy"}}}
@@ -284,17 +329,13 @@ def own_setup(undo, was):
 
 
 def own_forget(games):
-    """Removes the entries the launcher made for the two cartridges, and those gb2 left on J8G. The host keeps such an entry to itself and takes it away only once it is an ordinary one, which giving its file a name makes it. The call that finds one makes it if it was never there."""
-    entries = {}
+    """Removes the entries the launcher made for the two cartridges. The host keeps such an entry to itself and takes it away only once it is an ordinary one, which giving its file a name makes it. The call that finds one makes it if it was never there."""
     for slug, gid in games.items():
-        e = own("library/local-core-entry", {"package_id": PKG.stem, "game_id": gid}); entries[slug] = e; ids.add(e.get("game_id") or gid)
-    old = [(slug, {"game_id": LEFT[slug], "media": entries[slug]["media"]}) for slug in entries if entries[slug].get("media") and LEFT[slug] != entries[slug]["game_id"]]
-    for slug, e in [*entries.items(), *old]:
+        e = own("library/local-core-entry", {"package_id": PKG.stem, "game_id": gid}); ids.add(e.get("game_id") or gid)
         if not e.get("media"): note("undo", "entry " + slug, False, json.dumps(e)[:500]); continue
         m = e["media"][0]; at = "library/core-entries/" + e["game_id"]
         named = own(at + "/media-name", {"unit": 0, "expected_package_id": PKG.stem, "media_id": m["media_id"], "media_name": m["name"]}, "PUT"); gone = own(at, None, "DELETE"); left = [x["game_id"] for x in own("library/core-entries").get("entries", [])]
-        mine = e is entries.get(slug); ok = gone.get("game_id") == e["game_id"] and e["game_id"] not in left
-        note("undo", ("entry " if mine else "gb2's entry ") + slug, ok if mine or "error" not in named else None, json.dumps({"entry": e["game_id"], "named": named.get("error", "ok"), "removed": gone})[:500])
+        note("undo", "entry " + slug, gone.get("game_id") == e["game_id"] and e["game_id"] not in left, json.dumps({"entry": e["game_id"], "named": named.get("error", "ok"), "removed": gone})[:500])
 
 
 def own_faults(at):
@@ -367,7 +408,7 @@ def own_select(hands, slug):
     hands("down a"); time.sleep(0.4); held = gb_read(slug + "-select-a"); hands("up a")
     hands("tap guide 150"); time.sleep(3); shot(slug + "-guide"); guide = not gb_read(slug + "-guide-display", "display")["ok"]; hands("tap select 150"); time.sleep(2.5); back = gb_read(slug + "-guide-back", "display"); again = back["ok"] and back["pads"] == "00"
     rooms = [e.get("detail", {}).get("view") for e in own_events(seen) if e.get("kind") == "ui.nav"]; f = own_faults(at)
-    note("setup screen", slug, over and s["pads"] == "00" and rooms.count("room:example.system") >= 2 and not f and 0 < backs < 5 and held["pads"] == "10" and guide and again,
+    note("setup screen", slug, over and s["pads"] == "00" and "room:example.system" in rooms and not f and 0 < backs < 5 and held["pads"] == "10" and guide and again,
          json.dumps({"shown over the game": over, "pad for the game meanwhile": s["pads"], "opened": rooms, "times B": backs, "A afterwards": held["pads"], "Guide opens it": guide, "Select goes back": again, "frames the game ran meanwhile": (int(held["frames"], 16) - int(s["frames"], 16)) % 65536, "faults": f})[:900])
 
 
@@ -378,12 +419,16 @@ def own_stop(hands, label, at):
     LAST[0] = time.time(); f = own_faults(at); note("log", label, not f, " | ".join(f)[:900] or "no fault lines"); time.sleep(5); shot(label + "-after")
 
 
-def own_screen(undo):
+def own_before(undo):
+    """What the kit has before the test, and how its session ends."""
     was = {"packages": pc("/api/v1/target/core-packages"), "cores": own("kit/local-cores"), "session": own("session"), "storage": own("library/storage"), "entries": own("library/core-entries")} | {k: v for k, v in own("library/settings").items() if k in ("libraries", "error", "body")}
     (OUT / "kit-before.json").write_text(json.dumps(was, indent=1)); bad = {k: v for k, v in was.items() if isinstance(v, dict) and "error" in v}
-    if bad or "libraries" not in was: note("kit", "state before", False, json.dumps(bad or was)[:900]); return
-    undo.append(("session", lambda: note("undo", "session", own_idle(5) == "idle" or (own("session/stop", {}), own_idle(60))[1] == "idle", "the kit's own host has no game")))
-    hands, games = own_setup(undo, was); undo.append(("entries", lambda: own_forget(games)))
+    if bad or "libraries" not in was: raise RuntimeError(f"state before: {json.dumps(bad or was)[:900]}")
+    undo.append(("session", lambda: note("undo", "session", own_idle(5) == "idle" or (own("session/stop", {}), own_idle(60))[1] == "idle", "the kit's own host has no game"))); return was
+
+
+def own_screen(undo):
+    hands, games = own_setup(undo, own_before(undo)); undo.append(("entries", lambda: own_forget(games)))
     for slug in KCARTS:
         at, a = own_play(hands, slug, slug, games[slug]); guard("pads", slug, own_pads, hands, slug)
         if slug == "colour": guard("setup screen", slug, own_select, hands, slug)
@@ -393,9 +438,9 @@ def own_screen(undo):
     note("core screen", "Game Boy", None, "pictures own-systems and own-core-screen: it lists both folders' games")
 
 
-def gb2():
+def gb2(test=own_screen):
     undo = []
-    try: own_screen(undo)
+    try: test(undo)
     finally:
         # The session first (it was noted first, so it is put at the end of the list here), then the rest from the last step back.
         for label, step in undo[:1] + undo[:0:-1]:
@@ -403,3 +448,54 @@ def gb2():
         guard("undo", "launcher's events", lambda: (OUT / "ui-events.json").write_text(json.dumps(own_events(), indent=1)))
         guard("undo", "what stays", lambda: note("undo", "what stays", None, json.dumps({"storage": own("library/storage"), "entries": own("library/core-entries"), "cores": [c["core_id"] for c in own("kit/local-cores").get("cores", [])]})[:900]))
     time.sleep(5); s = shot("home"); note("home", "Home at the end", bool(s) and s["colours"] > 2, json.dumps(s))
+
+
+# The launcher's pixel font (Press Start 2P), 8 x 8: what a machine tile's bottom line can say.
+PIXEL = dict(zip(map(bytes.fromhex, ("384cc6c6c6643800 1838181818187e00 7cc60e3c78e0fe00 7e0c183c06c67c00 1c3c6cccfe0c0c00 fcc0fc0606c67c00 3c60c0fcc6c67c00 fec60c1830303000 78c4e4789e867c00 7cc6c67e060c7800 0018187e18180000 0000000000303000 "
+                                     "fcc6c6c6fcc0c000 7cc6c6c6c6c67c00 fcc6c6cef8dcce00 7e18181818181800 c6e6f6decec6c600 00007cc6c6c67c00 00007ec6c67e067c 00007c067ec67e00 0000fcb6b6b6b600 00007cc6fec07c00 00007cc07c06fc00").split()), "0123456789+.PORTNogames"))
+
+
+def own_line(label):
+    """The bottom line of the first tile on the SYSTEMS wall, word by word. Each of the font's pixels is two by two on the screen."""
+    px, w, _ = read_cart.picture(OUT / f"{label}.png"); at = lambda x, y: px[3 * (y * w + x):3 * (y * w + x) + 3]; best = []  # noqa: E731
+    spots = [at(x, y) for y in range(192, 220) for x in range(262, 412)]; ground = max(set(spots), key=spots.count)
+    ink = lambda x, y: sum(abs(a - b) for a, b in zip(at(x, y), ground)) > 90  # noqa: E731
+    for y in range(192, 206):
+        words, x, gap = [], 262, 99
+        while x < 400:
+            c = PIXEL.get(bytes(sum(ink(x + 2 * i, y + 2 * j) << 7 - i for i in range(8)) for j in range(8)))
+            if c: words = [*words[:-1], words[-1] + c] if gap < 8 else [*words, c]; x += 16; gap = 0
+            else: x += 1; gap += 1
+        if sum(map(len, words)) > sum(map(len, best)): best = words
+    return best
+
+
+def own_count():
+    """How many Game Boy and Game Boy Color games the kit's own library lists, asked as the launcher asks."""
+    return own("games/window?platform=gb&platform=gbc&availability=all&grouped=1&limit=1").get("total")
+
+
+def own_wall(hands, label, want):
+    """Goes to the first tile of the Handhelds on the SYSTEMS wall, whatever Home shows, and reads its bottom line: the count must be the library's, whole, beside the PORT badge."""
+    hands("key esc", "key esc", "key tab", gap=1); hands(*["key backspace 30"] * 24); hands("key enter", "key ]", *["key left"] * 8, *["key down"] * 4, "key up", "key up", "key right", gap=0.5); n = own_count()
+    for _ in range(8):  # the number comes a little after the tile
+        time.sleep(2); shot(label); got = own_line(label)
+        if got == [str(n), "PORT"]: break
+    note("tile", label, got == [str(n), "PORT"] and n == want, json.dumps({"the tile says": got, "in the kit's library": n, "expected": want}))
+
+
+def own_tile(undo):
+    """fes PR 1037: the SYSTEMS wall counts the cartridges in the kit's folders. Two more with our two, no third after one was played (the launcher makes a hidden entry for it), one less when its folder goes."""
+    was = own_before(undo); start = own_count(); hands, games = own_setup(undo, was); undo.append(("entries", lambda: own_forget(games)))
+    own_wall(hands, "tile-both", start + 2); hands("tap y 80"); time.sleep(3); shot("tile-info"); note("tile", "Info", None, f"picture tile-info: In your library: {start + 2} games"); hands("tap b 80"); time.sleep(1.5)
+    at, _ = own_play(hands, "tile-play", "grey", games["grey"]); own_stop(hands, "tile-play", at); own_wall(hands, "tile-played", start + 2)
+    now = own("library/settings"); keep = [{k: x[k] for k in ("id", "system", "root")} for x in now["libraries"] if not x["root"].endswith("/gb2-test-games/gbc")]
+    r = own("library/settings", {"libraries": keep, "expected_libraries_revision": now["libraries_revision"]}, "PATCH"); note("kit", "one folder removed", "error" not in r and len(keep) == len(now["libraries"]) - 1, json.dumps(r)[:300])
+    end = time.time() + 60
+    while own_count() != start + 1 and time.time() < end: time.sleep(1)
+    # Home reads its counts again when another screen closes: the machine's own, which lists what is left.
+    hands("key enter"); time.sleep(4); shot("tile-core-screen"); hands("key esc"); time.sleep(2); own_wall(hands, "tile-one", start + 1); hands("key [", gap=1.5)
+
+
+def gb5():
+    gb2(own_tile)

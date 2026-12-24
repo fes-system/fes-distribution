@@ -1,4 +1,4 @@
-"""mock2.py: gb2() against the real kit host (fogcast-api -kit on :18787) and a pretend launcher, core and PC host."""
+"""mock2.py: gb2() or, with JOB=gb5, gb5() against the real kit host (fogcast-api -kit on :18787) and a pretend launcher, core and PC host."""
 import array, io, json, os, pathlib, re, subprocess, sys, time, traceback, urllib.error, urllib.parse, urllib.request, wave
 HERE = pathlib.Path(__file__).resolve().parent; sys.path.insert(0, str(HERE.parent)); G = pathlib.Path("/tmp/gb2"); os.environ["GB2"] = str(G); os.environ["C_KIT"] = "D25"
 SPEED = float(os.environ.get("SPEED", "5")); _t0 = time.time(); _time = time.time; _sleep = time.sleep; os.environ["SPEED"] = str(SPEED)
@@ -8,7 +8,7 @@ class T:
     def sleep(s, d): _sleep(d / SPEED)
 time = T()
 from mkcart import glyph
-K = pathlib.Path("/tmp/kt2"); subprocess.run(["rm", "-rf", str(K)]); DIR = "gb2"; OUT = K / "out"; OUT.mkdir(parents=True); (K / "cart").mkdir(); API = "http://pc"; DATA = "/data"; ME = "mister.gameboy"; KIT = "D25"; PKG = pathlib.Path("/x/" + "37" * 32 + ".fcore")
+K = pathlib.Path("/tmp/kt2"); subprocess.run(["rm", "-rf", str(K)]); DIR = os.environ.get("JOB", "gb2"); OUT = K / "out"; OUT.mkdir(parents=True); (K / "cart").mkdir(); API = "http://pc"; DATA = "/data"; ME = "mister.gameboy"; KIT = "D25"; PKG = pathlib.Path("/x/" + "37" * 32 + ".fcore")
 for f in ("read_cart.py", "mkcart.py", "gbasm.py"): (K / "cart" / f).write_bytes((HERE.parent / f).read_bytes())
 (K / "cart" / "kithand").write_bytes(b"\x7fELF")
 UP, DOWN, LEFT, RIGHT, A, B, START, SELECT = range(100, 108); ids, LAST, rows = set(), [0], []
@@ -22,8 +22,20 @@ def guard(kind, label, fn, *a):
 def png(w, h, px, scale=False):
     v = "scale=800:720:flags=bilinear,pad=1280:720:240:0:black" if scale else "null"
     return subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-i", "/dev/stdin", "-vf", v, "-f", "image2pipe", "-c:v", "png", "-"], input=px, capture_output=True).stdout
+def wall(d):
+    """The first tile of the SYSTEMS wall. The launcher reads the count when its home opens or comes back, not in between. OLDCOUNT: only what core entries hold, cut short beside the badge, as before that change."""
+    if d.get("count") is None:
+        d["count"] = json.load(urllib.request.urlopen("http://127.0.0.1:18787/api/v1/games/window?platform=gb&platform=gbc&availability=all&grouped=1&limit=1"))["total"]; S.write_text(json.dumps(d))
+    glyphs = {c: b for b, c in PIXEL.items()}; out = bytearray(bytes([232, 228, 216]) * (1280 * 720))
+    for x0, text in ((268, "No g..." if os.environ.get("OLDCOUNT") else str(d["count"])), (341, "PORT")):
+        for n, c in enumerate(text):
+            for y in range(16):
+                for x in range(16):
+                    if c != " " and glyphs[c][y // 2] >> (7 - x // 2) & 1: at = 3 * ((200 + y) * 1280 + x0 + 16 * n + x); out[at:at + 3] = bytes([82, 101, 90])
+    return png(1280, 720, bytes(out))
 def screen(source):
     d = st(); g = d["game"]
+    if not g and d.get("wall") and not d.get("core"): return wall(d)
     if not g or d["bench"] and source == "display": return png(1280, 720, bytes([20, 20, 40] * (1280 * 360) + [250, 220, 0] * (1280 * 360)))
     c = g == "colour"; f = int((_time() - d["t"]) * SPEED * 59.7); rnd = f // 60; n = d["starts"][g]; L = [""] * 18
     for r, t in {0: "FES GAME BOY TEST", 1: f"MODEL {'11' if c else '01'} SPEED {'FE' if c else 'FF'} V1", 3: "OAM DMA  OK", 4: "VRAM DMA " + ("OK" if c else "N/A"), 5: "HBL DMA  " + ("OK" if c else "N/A"), 7: "ROM BANKS 0008", 8: "READING   0004", 9: "BAD 0000 FIRST 0000", 10: f"ROUNDS    {rnd:04X}",
@@ -84,10 +96,10 @@ def kit(cmd, data=None, timeout=60, binary=False):
 def shot(label, video=None): (OUT / f"{label}.png").write_bytes(screen("display")); return {"colours": 5}
 def logsize(): return os.path.getsize(LOG)
 def faults(at): return [l for l in open(LOG).read()[at:].splitlines() if "error" in l and not l.startswith(("tenfoot:", "rooms:"))]
-def event(*a): raise SystemExit("event in gb2")
+def event(*a): raise SystemExit("event from the kit's own screen")
 exec(compile(pathlib.Path("/home/user/fes-distribution/gameboy-kit-test/gb_tests.py").read_text(), "gb_tests.py", "exec"), globals())
 if os.environ.get("BREAK"):  # an error in the middle: everything must still be undone
     def own_pads(*a): raise KeyboardInterrupt("stopped by the watchdog")
-try: gb2()
+try: globals()[DIR]()
 except BaseException as e: print("ended by", type(e).__name__, e)
 print("failures", [r for r in rows if r[2] is not None and not r[2]]); print("left in the folders", subprocess.run("find /tmp/gb2 -newer /tmp/gb2/bin/fes-kit-software | sort", shell=True, capture_output=True, text=True).stdout); print("packages", kitpk)

@@ -51,8 +51,15 @@ the scanned library, and checks the picture as captured and as shown, each butto
 of frame rate and sound (exact pitch per channel, no break), and the saved RAM on a second start. Then the two acid2 pictures
 pixel for pixel, half a minute each of the games in the job's `games.txt` (`system<tab>title` lines), and Home after the last Stop.
 
-`gb2()` is the test from the kit itself: of fes PR 1013 first, now of the change that gives a running game the Select button
-(fes branch `claude/select-to-game`). It needs the kit software of the PR's head and `cart/kithand`:
+`gb4()` is the test of fes PR 1036 (Stop ends a core that never finishes reading its save). It needs the kit software of the
+PR's head and, beside the job's package, our second one (`EARLY`, on Powerboat in `pkg1`), which hangs that way with the
+Color cartridge. One library entry goes from package to package, so the save stays the same one. First start and Stop on the
+pinned package make the save. Then two sessions on the early package, one stopped after 12 s and one at once: each Stop must be
+over within 15 s, change no file of the kit's save folder, and leave the runtime's word for it in
+`/run/mister-runtime.events.json`. Then the pinned package again: the save must be back, also after a Stop right after the start.
+
+`gb2()` is the test from the kit itself: of fes PR 1013 first, now of PR 1028, which gives a running game the Select button.
+It needs the kit software of the PR's head and `cart/kithand`:
 
 ```
 cd kithand && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=false -o <kt>/cart/kithand .
@@ -67,15 +74,24 @@ Guide and comes back with Select, ends the game with Select and Start, and start
 second Enter the screen is asked for three pictures, because the kit refuses the launcher's frames while it hands one out (the
 start must get over it). A room that failed (`rooms:` in the kit's log) is a fault; the refusals of the test's own pictures are not.
 
-What it changes on the kit, and undoes even when it fails: the core package and its selection, the core's catalog entry
+`gb5()` is the test of fes PR 1037 (the SYSTEMS wall counts scanned cartridges), with the same folders and hands. It goes to
+the first handheld on the wall and reads the bottom line of its tile, in the launcher's own pixel font: the number must be the
+kit's library's, whole, beside the PORT badge. Two more with our two cartridges, still two after one was played (the launcher
+makes a hidden entry for it), one less when its folder is gone.
+
+What both change on the kit, and undo even when they fail: the core package and its selection, the core's catalog entry
 (`core-info/mister.gameboy.json`), the two library folders, the core entries the launches make, its own games folder and
 `/tmp/kithand`. What stays: the two cartridges (128 KB each) as unused media in the kit host's library until its next
 clean-up, and the hidden rows that keep the names of the removed entries.
 
 An entry that a launch makes can't be removed while the host counts it as its own: `DELETE` answers 404. Giving its file a
-name (the same one) makes it an ordinary entry, which can go. The first run of `gb2()` didn't know that and left two on J8G;
-`LEFT` names them, and the next run on that kit removes them.
+name (the same one) makes it an ordinary entry, which can go.
 
-`rehearsal/mock2.py` runs `gb2()` without a kit: with the real kit host (`fogcast-api -kit` on port 18787) and a pretend
-launcher, core and PC host. `CRASH=1` makes the setup screen fail, `NOSTART=1` one Enter start nothing, and `OLDSELECT=1` any
-Select open the setup screen, as before the change; each must show as FAIL.
+The launcher records a room that opens (`debug/ui-events`) only when the last record names another one. A room that opens twice
+with nothing in between is in the list once.
+
+`rehearsal/mock2.py` runs `gb2()`, or `gb5()` with `JOB=gb5`, without a kit: with the real kit host (`fogcast-api -kit` on port
+18787) and a pretend launcher, core and PC host. `CRASH=1` makes the setup screen fail, `NOSTART=1` one Enter start nothing,
+`OLDSELECT=1` any Select open the setup screen, and `OLDCOUNT=1` the tile say what it said before; each must show as FAIL.
+`rehearsal/mock4.py` does the same for `gb4()`, with everything pretended: `OLDSTOP=1` for a Stop that can't end the core, and
+`LOSE=1` for one that writes over the save.
