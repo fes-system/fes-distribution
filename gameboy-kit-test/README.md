@@ -51,7 +51,8 @@ the scanned library, and checks the picture as captured and as shown, each butto
 of frame rate and sound (exact pitch per channel, no break), and the saved RAM on a second start. Then the two acid2 pictures
 pixel for pixel, half a minute each of the games in the job's `games.txt` (`system<tab>title` lines), and Home after the last Stop.
 
-`gb2()` is the test of fes PR 1013 on the kit itself. It needs the kit software of the PR's head and `cart/kithand`:
+`gb2()` is the test from the kit itself: of fes PR 1013 first, now of the change that gives a running game the Select button
+(fes branch `claude/select-to-game`). It needs the kit software of the PR's head and `cart/kithand`:
 
 ```
 cd kithand && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=false -o <kt>/cart/kithand .
@@ -60,10 +61,11 @@ cd kithand && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs
 `kithand` makes a USB keyboard and a USB pad on the kit through `/dev/uinput` and does what its stdin says. With them `gb2()`
 does what a person would: it puts two small test cartridges in two new library folders of the kit's own host, types their
 titles into Home's search, starts each with one Enter, checks what the cartridge says about the type it got (MODEL 01 for the
-`.gb`, 11 for the `.gbc`), presses each pad button, opens the system's setup screen over the running game with Select and comes
-back from it with B, ends the game with Select and Start, and starts it again for the saved RAM. During that second Enter the
-screen is asked for three pictures, because the kit refuses the launcher's frames while it hands one out (the start must get
-over it). A room that failed (`rooms:` in the kit's log) is a fault; the refusals of the test's own pictures are not.
+`.gb`, 11 for the `.gbc`), presses each pad button (a short press of Select is the game's, and so is a long one together with
+A), holds Select alone for the system's setup screen over the running game and comes back from it with B, opens it again with
+Guide and comes back with Select, ends the game with Select and Start, and starts it again for the saved RAM. During that
+second Enter the screen is asked for three pictures, because the kit refuses the launcher's frames while it hands one out (the
+start must get over it). A room that failed (`rooms:` in the kit's log) is a fault; the refusals of the test's own pictures are not.
 
 What it changes on the kit, and undoes even when it fails: the core package and its selection, the core's catalog entry
 (`core-info/mister.gameboy.json`), the two library folders, the core entries the launches make, its own games folder and
@@ -75,4 +77,5 @@ name (the same one) makes it an ordinary entry, which can go. The first run of `
 `LEFT` names them, and the next run on that kit removes them.
 
 `rehearsal/mock2.py` runs `gb2()` without a kit: with the real kit host (`fogcast-api -kit` on port 18787) and a pretend
-launcher, core and PC host. `CRASH=1` makes the setup screen fail and `NOSTART=1` one Enter start nothing; both must show as FAIL.
+launcher, core and PC host. `CRASH=1` makes the setup screen fail, `NOSTART=1` one Enter start nothing, and `OLDSELECT=1` any
+Select open the setup screen, as before the change; each must show as FAIL.

@@ -345,22 +345,30 @@ def own_play(hands, label, slug, gid, busy=False):
 
 
 def own_pads(hands, slug):
-    """The pad's buttons one by one, as the cartridge sees them. Select alone is the launcher's, so it is only looked at."""
+    """The pad's buttons one by one, as the cartridge sees them. A short press of Select is the cartridge's too, and so is a long one together with another button."""
     seen, wrong = 0, []
     for name, bit in (("right", 1), ("left", 2), ("up", 4), ("down", 8), ("a", 16), ("b", 32), ("start", 128)):
         hands("down " + name); time.sleep(0.4); held = gb_read(f"{slug}-pad-{name}"); hands("up " + name); time.sleep(0.4); free = gb_read(f"{slug}-pad-off"); seen |= bit
         if (held["pads"], free["pads"], free["seen"]) != (f"{bit:02X}", "00", f"{seen:02X}"): wrong.append([name, held["pads"], free["pads"], free["seen"]])
-    note("pads", slug, not wrong, "wrong: " + json.dumps(wrong) if wrong else "right, left, up, down, A, B and Start, each alone")
+    # A picture takes too long to look at Select while it is held alone: SEEN says it arrived.
+    hands("tap select 300"); time.sleep(0.4); free = gb_read(f"{slug}-pad-select"); seen |= 64
+    if (free["pads"], free["seen"]) != ("00", f"{seen:02X}"): wrong.append(["a press of Select", "", free["pads"], free["seen"]])
+    hands("down a", "down select"); time.sleep(1.6); held = gb_read(f"{slug}-pad-a-select"); plays = gb_read(f"{slug}-pad-a-select-display", "display")["ok"]; hands("up select", "up a"); time.sleep(0.4); free = gb_read(f"{slug}-pad-off")
+    if (held["pads"], free["pads"], plays) != ("50", "00", True): wrong.append(["A and Select, long", held["pads"], free["pads"], "game shown" if plays else "game not shown"])
+    note("pads", slug, not wrong, "wrong: " + json.dumps(wrong) if wrong else "right, left, up, down, A, B, Start and Select, each alone, and A with Select for 1.6 s")
 
 
 def own_select(hands, slug):
-    """Select alone opens the system's setup screen over the running game, X the core's settings in it, and B goes back to the game, which then has the pad again."""
+    """Select held alone for a second opens the system's setup screen over the running game, X the core's settings in it, and B goes back to the game, which then has the pad again. Guide opens it at once, and there one press of Select goes back."""
     at = logsize(); seen = max([e["sequence"] for e in own_events()], default=0)
-    hands("tap select 150"); time.sleep(3); shot(slug + "-select"); s = gb_read(slug + "-select-raw"); over = not gb_read(slug + "-select-display", "display")["ok"]
+    hands("down select"); time.sleep(1.5); hands("up select"); time.sleep(3); shot(slug + "-select"); s = gb_read(slug + "-select-raw"); over = not gb_read(slug + "-select-display", "display")["ok"]
     hands("tap x 80"); time.sleep(3); shot(slug + "-select-settings"); backs = 0
     while not gb_read(slug + "-select-back", "display")["ok"] and backs < 5: hands("tap b 80"); time.sleep(2.5); backs += 1
-    hands("down a"); time.sleep(0.4); held = gb_read(slug + "-select-a"); hands("up a"); rooms = [e.get("detail", {}).get("view") for e in own_events(seen) if e.get("kind") == "ui.nav"]; f = own_faults(at)
-    note("setup screen", slug, over and "room:example.system" in rooms and not f and 0 < backs < 5 and held["pads"] == "10", json.dumps({"shown over the game": over, "opened": rooms, "times B": backs, "A afterwards": held["pads"], "Select reached the game": bool(int(s["seen"] or "0", 16) & 0x40), "frames the game ran meanwhile": (int(held["frames"], 16) - int(s["frames"], 16)) % 65536, "faults": f})[:900])
+    hands("down a"); time.sleep(0.4); held = gb_read(slug + "-select-a"); hands("up a")
+    hands("tap guide 150"); time.sleep(3); shot(slug + "-guide"); guide = not gb_read(slug + "-guide-display", "display")["ok"]; hands("tap select 150"); time.sleep(2.5); back = gb_read(slug + "-guide-back", "display"); again = back["ok"] and back["pads"] == "00"
+    rooms = [e.get("detail", {}).get("view") for e in own_events(seen) if e.get("kind") == "ui.nav"]; f = own_faults(at)
+    note("setup screen", slug, over and s["pads"] == "00" and rooms.count("room:example.system") >= 2 and not f and 0 < backs < 5 and held["pads"] == "10" and guide and again,
+         json.dumps({"shown over the game": over, "pad for the game meanwhile": s["pads"], "opened": rooms, "times B": backs, "A afterwards": held["pads"], "Guide opens it": guide, "Select goes back": again, "frames the game ran meanwhile": (int(held["frames"], 16) - int(s["frames"], 16)) % 65536, "faults": f})[:900])
 
 
 def own_stop(hands, label, at):

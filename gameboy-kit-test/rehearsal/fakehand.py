@@ -4,6 +4,28 @@ S = pathlib.Path(os.environ["GB2"]) / "state.json"; SP = float(os.environ.get("S
 def load(): return json.loads(S.read_text())
 def save(d): t = S.with_suffix(".tmp"); t.write_text(json.dumps(d)); t.rename(S)
 BIT = dict(right=1, left=2, up=4, down=8, a=16, b=32, start=128, select=64)
+def setup(d):
+    """The system's setup screen opens over the running game, for which every button is let go."""
+    if os.environ.get("CRASH"): (S.parent / "kit.log").open("a").write("rooms: room example.system: draw callback: attempt to concatenate a nil value\n")
+    d["bench"] = True; d["held"] = 0; d.setdefault("events", []).append({"sequence": len(d.get("events", [])) + 1, "kind": "ui.nav", "detail": {"reason": "room", "view": "room:example.system"}})
+def button(d, n, w):
+    """One press or release of the pad during a game. Select held alone for a second opens the setup screen (the real launcher doesn't wait for the release). With OLDSELECT, any Select does and the game never gets it, as before that change."""
+    global alone
+    if w == "down": down[n] = time.time(); alone = n == "select" and len(down) == 1 and not d["bench"]
+    if n == "guide":
+        if w == "up": setup(d)
+    elif d["bench"]:
+        if w == "up" and n in ("b", "select"): d["bench"] = False
+    elif n == "x" or n == "start" and "select" in down: pass
+    elif n == "select" and os.environ.get("OLDSELECT"):
+        if w == "up" and "start" not in down: setup(d)
+    elif w == "down": d["held"] |= BIT[n]; d["seen"] |= BIT[n]
+    elif n == "select" and alone and time.time() - down[n] >= 1.0 / SP: setup(d)
+    else: d["held"] &= ~BIT[n]
+    if w == "up":
+        if "select" in down and "start" in down and time.time() - max(down["select"], down["start"]) > 1.0 / SP: d["game"] = None
+        down.pop(n, None)
+alone = False
 time.sleep(2.5 / SP); print("ready", flush=True); down = {}
 for line in sys.stdin:
     d = load(); v, _, r = line.strip().partition(" "); n, _, ms = r.partition(" "); d.setdefault("log", []).append(line.strip())
@@ -18,22 +40,7 @@ for line in sys.stdin:
         elif n == "esc": d["typing"] = False
     elif v == "type": d["q"] += r; time.sleep(.1 * len(r) / SP)
     elif v in ("down", "up", "tap") and d["game"]:
-        for w in ((v,) if v != "tap" else ("down", "up")):
-            if w == "down": down[n] = time.time()
-            if n in ("select",):
-                if w == "up" and "start" not in down and not d.get("chord"):
-                    if os.environ.get("CRASH"): (S.parent / "kit.log").open("a").write("rooms: room example.system: draw callback: attempt to concatenate a nil value\n")
-                    d["bench"] = True; d.setdefault("events", []).append({"sequence": len(d.get("events", [])) + 1, "kind": "ui.nav", "detail": {"reason": "room", "view": "room:example.system"}})
-            elif n == "x": pass
-            elif not (n == "start" and "select" in down):
-                if d["bench"]:
-                    if n == "b" and w == "up": d["bench"] = False
-                elif w == "down": d["held"] |= BIT[n]; d["seen"] |= BIT[n]
-                else: d["held"] &= ~BIT[n]
-            if w == "up":
-                if "select" in down and "start" in down and time.time() - max(down["select"], down["start"]) > 1.0 / SP: d["game"] = None; d["chord"] = True
-                down.pop(n, None)
-                if not down: d["chord"] = False
+        for w in ((v,) if v != "tap" else ("down", "up")): button(d, n, w)
     elif v == "up": down.pop(n, None)  # let go after the game ended
     elif v == "wait": time.sleep(int(r) / 1000 / SP)
     save(d); print("ok", flush=True)
