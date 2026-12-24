@@ -462,18 +462,21 @@ PIXEL = dict(zip(map(bytes.fromhex, ("384cc6c6c6643800 1838181818187e00 7cc60e3c
 
 
 def own_line(label):
-    """The bottom line of the first tile on the SYSTEMS wall, word by word. Each of the font's pixels is two by two on the screen."""
-    px, w, _ = read_cart.picture(OUT / f"{label}.png"); at = lambda x, y: px[3 * (y * w + x):3 * (y * w + x) + 3]; best = []  # noqa: E731
-    spots = [at(x, y) for y in range(192, 220) for x in range(262, 412)]; ground = max(set(spots), key=spots.count)
-    ink = lambda x, y: sum(abs(a - b) for a, b in zip(at(x, y), ground)) > 90  # noqa: E731
-    for y in range(192, 206):
-        words, x, gap = [], 262, 99
-        while x < 400:
-            c = PIXEL.get(bytes(sum(ink(x + 2 * i, y + 2 * j) << 7 - i for i in range(8)) for j in range(8)))
-            if c: words = [*words[:-1], words[-1] + c] if gap < 8 else [*words, c]; x += 16; gap = 0
-            else: x += 1; gap += 1
-        if sum(map(len, words)) > sum(map(len, best)): best = words
-    return best
+    """The bottom line of the first tile on the SYSTEMS wall, word by word. The tile's place and width depend on the safe area, so its PORT badge is looked for first. Each of the font's pixels is two by two on the screen."""
+    px, w, h = read_cart.picture(OUT / f"{label}.png"); at = lambda x, y: px[3 * (y * w + x):3 * (y * w + x) + 3]  # noqa: E731
+    ink = lambda x, y, ground: sum(abs(a - b) for a, b in zip(at(x, y), ground)) > 90  # noqa: E731
+    char = lambda x, y, ground: PIXEL.get(bytes(sum(ink(x + 2 * i, y + 2 * j, ground) << 7 - i for i in range(8)) for j in range(8)))  # noqa: E731
+    for y in range(80, h - 80):
+        for x in range(240, w - 80):
+            ground = at(x + 14, y + 14)  # the font leaves its last row and column free
+            if at(x, y) == ground or at(x + 12, y) != ground or at(x, y) != at(x + 10, y) or "".join(char(x + 16 * i, y, ground) or " " for i in range(4)) != "PORT": continue
+            words, at_x, gap = [], x - 150, 99
+            while at_x < x + 64:
+                c = char(at_x, y, ground)
+                if c: words = [*words[:-1], words[-1] + c] if gap < 8 else [*words, c]; at_x += 16; gap = 0
+                else: at_x += 1; gap += 1
+            return words
+    return []
 
 
 def own_count():
@@ -484,10 +487,11 @@ def own_count():
 def own_wall(hands, label, want):
     """Goes to the first tile of the Handhelds on the SYSTEMS wall, whatever Home shows, and reads its bottom line: the count must be the library's, whole, beside the PORT badge."""
     hands("key esc", "key esc", "key tab", gap=1); hands(*["key backspace 30"] * 24); hands("key enter", "key ]", *["key left"] * 8, *["key down"] * 4, "key up", "key up", "key right", gap=0.5); n = own_count()
+    right = lambda got: got in ([str(n), "PORT"], [str(n), "game" if n == 1 else "games", "PORT"])  # a tile too narrow for both leaves the word out  # noqa: E731
     for _ in range(8):  # the number comes a little after the tile
         time.sleep(2); shot(label); got = own_line(label)
-        if got == [str(n), "PORT"]: break
-    note("tile", label, got == [str(n), "PORT"] and n == want, json.dumps({"the tile says": got, "in the kit's library": n, "expected": want}))
+        if right(got): break
+    note("tile", label, right(got) and n == want, json.dumps({"the tile says": got, "in the kit's library": n, "expected": want}))
 
 
 def own_tile(undo):

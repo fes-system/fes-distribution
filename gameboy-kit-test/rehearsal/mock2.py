@@ -23,15 +23,16 @@ def png(w, h, px, scale=False):
     v = "scale=800:720:flags=bilinear,pad=1280:720:240:0:black" if scale else "null"
     return subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-i", "/dev/stdin", "-vf", v, "-f", "image2pipe", "-c:v", "png", "-"], input=px, capture_output=True).stdout
 def wall(d):
-    """The first tile of the SYSTEMS wall. The launcher reads the count when its home opens or comes back, not in between. OLDCOUNT: only what core entries hold, cut short beside the badge, as before that change."""
+    """The first tile of the SYSTEMS wall, where a kit with the usual safe area shows it. The launcher reads the count when its home opens or comes back, not in between. OLDCOUNT: only what core entries hold, cut short beside the badge, as before that change."""
     if d.get("count") is None:
         d["count"] = json.load(urllib.request.urlopen("http://127.0.0.1:18787/api/v1/games/window?platform=gb&platform=gbc&availability=all&grouped=1&limit=1"))["total"]; S.write_text(json.dumps(d))
-    glyphs = {c: b for b, c in PIXEL.items()}; out = bytearray(bytes([232, 228, 216]) * (1280 * 720))
-    for x0, text in ((268, "No g..." if os.environ.get("OLDCOUNT") else str(d["count"])), (341, "PORT")):
-        for n, c in enumerate(text):
+    glyphs = {c: b for b, c in PIXEL.items()}; out = bytearray(bytes([16, 20, 64]) * (1280 * 720)); n = d["count"]
+    for y in range(112, 260): out[3 * (1280 * y + 320):3 * (1280 * y + 534)] = bytes([150, 150, 166]) * 214
+    for x0, text in ((332, "No g..." if os.environ.get("OLDCOUNT") else f"{n} game" + "s" * (n > 1) if n < 10 else str(n)), (458, "PORT")):
+        for i, c in enumerate(text):
             for y in range(16):
                 for x in range(16):
-                    if c != " " and glyphs[c][y // 2] >> (7 - x // 2) & 1: at = 3 * ((200 + y) * 1280 + x0 + 16 * n + x); out[at:at + 3] = bytes([82, 101, 90])
+                    if c != " " and glyphs[c][y // 2] >> (7 - x // 2) & 1: at = 3 * ((236 + y) * 1280 + x0 + 16 * i + x); out[at:at + 3] = bytes([70, 70, 90])
     return png(1280, 720, bytes(out))
 def screen(source):
     d = st(); g = d["game"]

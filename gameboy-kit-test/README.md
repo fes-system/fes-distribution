@@ -78,7 +78,9 @@ start must get over it). A room that failed (`rooms:` in the kit's log) is a fau
 `gb5()` is the test of fes PR 1037 (the SYSTEMS wall counts scanned cartridges), with the same folders and hands. It goes to
 the first handheld on the wall and reads the bottom line of its tile, in the launcher's own pixel font: the number must be the
 kit's library's, whole, beside the PORT badge. Two more with our two cartridges, still two after one was played (the launcher
-makes a hidden entry for it), one less when its folder is gone.
+makes a hidden entry for it), one less when its folder is gone. Where the tile sits and how wide it is follows from the safe
+area: 5 % by default, which makes four columns ("2 games PORT", "12 PORT"); without one there are six ("2 PORT"). So the test
+looks for the badge first. A launcher from before that change says "No g... PORT".
 
 What both change on the kit, and undo even when they fail: the core package and its selection, the core's catalog entry
 (`core-info/mister.gameboy.json`), the two library folders, the core entries the launches make, its own games folder and
