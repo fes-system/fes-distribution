@@ -11,7 +11,7 @@ started and stopped again and again, which is two FPGA loads each time:
 
     a  a few loads as they are: by the kernel, then by fes_feed in the same pieces
     b  the core whole, with CPU 0 busy for 30 of every 35 ms: 200 loads
-    c  in pieces with the same busy CPU, then with pauses in chosen places, until one hangs or the list ends
+    c  in pieces with the same busy CPU, then with pauses in chosen places and of random length, until one hangs or the list ends
 
 A start can also fail because the core's own clock stands still although the FPGA took the core. That is another fault: such
 starts are counted, and the test goes on.
@@ -44,6 +44,7 @@ CORE = "/run/fes-de25-firmware/fes-runtime-core.rbf"  # where the kit's software
 OWN = "http://127.0.0.1:8787/api/v1"
 BUSY = {"hog_us": 30000, "rest_us": 5000}
 # Name, fes_feed's settings, starts. "after" has bit n for a pause once the controller has n pieces: 2 is after 512 KiB, 4 after 1 MiB.
+# The busy CPU did not make a piece late on J8G: a load waits for the first gap in the busy time, and all its pieces fit into that.
 PLAN = [
     ("a driver", {}, 3),
     ("b whole, busy CPU", BUSY | {"whole": 1}, 100),
@@ -57,6 +58,8 @@ PLAN = [
     ("c up to 8 ms late", {"random_us": 8000}, 40),
     ("c 256 KiB pieces, 20 ms late after 768 KiB", {"piece_kib": 256, "after": 8, "pause_us": 20000}, 10),
     ("c 64 KiB pieces, busy CPU", BUSY | {"piece_kib": 64}, 20),
+    ("c every piece 20 ms late", {"after": 0xFFFE, "pause_us": 20000}, 20),
+    ("c up to 30 ms late", {"random_us": 30000}, 40),
 ]
 PLAIN = {"whole": 0, "piece_kib": 512, "after": 0, "pause_us": 0, "random_us": 0, "hog_us": 0, "rest_us": 5000}
 LOAD = re.compile(r"load (\d+): (\d+) bytes (whole|in pieces) result (-?\d+):((?: [a-z]\d+@\d+)*)")
