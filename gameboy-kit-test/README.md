@@ -37,9 +37,16 @@ RESULT RUNNING            PASS after the first good round (about 5 s in the .gb,
 
 They play 440 Hz on the left and 659 Hz on the right without a break.
 
-`python3 -B read_cart.py <picture> [x y w h]` reads such a screen from a picture of any scale (the box is the Game Boy
-picture's place in it) and prints the text and a verdict. `text()` and `judge()` in it can be imported.
+`python3 -B read_cart.py <picture> ...` reads such a screen from pictures of any scale and with any border (it needs ffmpeg)
+and prints the text and a verdict. `text()` and `judge()` in it take RGB pixels.
 
 Two more, by Matt Currie (MIT), with a known picture: `dmg-acid2.gb` and `cgb-acid2.gbc`, in
 https://github.com/c-sp/game-boy-test-roms/releases/download/v7.0/game-boy-test-roms-v7.0.zip with their reference
 pictures (`dmg-acid2-dmg.png`, `cgb-acid2.png`).
+
+## The kit job
+
+`gb_tests.py` runs inside the network test harness's `net.py`, in its namespace. `gb1()` starts both cartridges by title from
+the scanned library, and checks the picture as captured and as shown, each button, fast forward, the palette setting, a minute
+of frame rate and sound (exact pitch per channel, no break), and the saved RAM on a second start. Then the two acid2 pictures
+pixel for pixel, half a minute each of the games in the job's `games.txt` (`system<tab>title` lines), and Home after the last Stop.
