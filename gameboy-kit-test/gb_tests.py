@@ -142,8 +142,20 @@ def gb_game(slug, gid):
     note("running", slug, abs(fps - FPS) < 1 and now["underflows"] == base["underflows"] and not now["error"] and att and not bad, json.dumps({"source_fps": fps, "underflows": now["underflows"] - base["underflows"], "pad": [att, bad[:2]], "at the end": now})); done(slug, at)
 
 
+def gb_facts():
+    """What the kit's own launcher has, for the job that starts games from the kit's screen. It only reads, and leaves tokens out."""
+    root = "/run/fogcast/fesdata3"
+    for name, cmd in {"processes": "ps -o pid,args 2>/dev/null || ps", "host-files": f"ls -la {root} {root}/* 2>&1 | head -150", "host-config": f"grep -v -i 'token\\|secret\\|password\\|pin' {root}/fogcast-host/config.toml",
+                      "launcher": "for p in $(pidof fogcast-tenfoot fogcast-kit); do tr '\\0' ' ' < /proc/$p/cmdline; echo; tr '\\0' '\\n' < /proc/$p/environ | grep -v -i 'token\\|secret'; ls -l /proc/$p/cwd /proc/$p/exe; done",
+                      "prefs": "find / -xdev \\( -name tenfoot.json -o -name core-info \\) 2>/dev/null; find /run /media /root /home -name tenfoot.json -o -name core-info 2>/dev/null", "input": "cat /proc/bus/input/devices; ls -la /dev/uinput /dev/input",
+                      "host-api": "for u in session library/scan 'games?limit=3' kit/local-cores settings; do echo \"== $u\"; curl -s -m 10 http://127.0.0.1:8787/api/v1/$u | sed 's/\\(token[a-z_]*\": *\"\\)[^\"]*/\\1-/gI' | head -c 4000; echo; done", "space": f"df -h {root} /tmp"}.items():
+        try: (OUT / f"kit-{name}.txt").write_text(kit(cmd, timeout=60))
+        except Exception as e: note("facts", name, None, repr(e)[:150])  # noqa: BLE001
+    guard("facts", "home", gb_frame, "kit-home", "display")
+
+
 def gb1():
-    games = {}
+    guard("facts", "kit", gb_facts); games = {}
     for i, line in enumerate(x for x in (K / DIR / "games.txt").read_text().splitlines() if x.strip()):
         system, title = line.split("\t"); games[f"game{i + 1}-{re.sub('[^a-z0-9]+', '-', title.lower()).strip('-')[:24]}"] = (system, title)
     found = gb_find({s: v[:2] for s, v in CARTS.items()} | {s: v[:2] for s, v in ACID.items()} | games)
