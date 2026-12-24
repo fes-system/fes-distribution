@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """pll_words.py: what the reporting Game Boy core says about its two PLLs, in words (fes branch claude/pll-start-diag2, fes_pll_diag.v).
 
-A core that runs sends lines "P=xxxxxxxx", which the kit's runtime logs. For a silent one the shell puts the last lines in the place
-of GPI, and the runtime prints one of them when it gives up: "the core has not acknowledged a word, GPI 0x........".
+A core that runs sends lines "P=xxxxxxxx", which peek.c reads on the kit. For a silent one the shell puts the last lines in the
+place of GPI, and the runtime prints one of them when it gives up: "the core has not acknowledged a word, GPI 0x........".
 
     pll_words.py FILE...               decodes every such word in the files
     pll_words.py "GPI 0x02440008"      or the words themselves

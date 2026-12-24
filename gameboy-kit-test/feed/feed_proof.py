@@ -156,16 +156,24 @@ def pairs(phase, starts, wanted, look="", game=""):
             if seen := re.match(r"[\d.]+ look (\d+) (\d) ([\d.]+) ([\d.]+)", line):
                 LOOKS.append([int(seen[1]), int(seen[2]), float(seen[3]), float(seen[4])])
                 continue
-            step = re.match(r"([\d.]+) (start|stop|silent) (\d*) ?(.*)", line)
+            if re.match(r"[\d.]+ wait ", line):
+                continue
+            if left := re.match(r"[\d.]+ left (\d+)", line):
+                say(f"{phase}: the other {left[1]} starts are left out")
+                starts -= int(left[1])
+                continue
+            step = re.match(r"([\d.]+) (start|stop|silent|failed) (\d*) ?(.*)", line)
             if not step:
                 raise Trouble(f"{phase}: {line[:300]}")
             up, what, code, rest = step.groups()
             loads = LOAD.findall(rest)
             with open(OUT / "loads.csv", "a", newline="") as f:
                 csv.writer(f).writerows([phase, json.dumps(wanted), up, what, code, *x] for x in loads or [("", "", "", "", "")])
-            if any(x[3] != "0" for x in loads) or code != "200" and what != "silent":
+            if any(x[3] != "0" for x in loads) or code != "200" and what not in ("silent", "failed"):
                 raise Trouble(f"{phase}, load {good + 1}: {line[:1500]}")
-            good += 2 if what == "silent" else 1
+            good += 2 if what in ("silent", "failed") else 1
+            if what == "failed":
+                say(f"{phase}: a start failed after a good FPGA load: {line[:900]}")
             if what == "silent":
                 SILENT[phase] = SILENT.get(phase, 0) + 1
                 say(f"{phase}: the core stayed silent after a good FPGA load: {line[:900]}")
@@ -337,6 +345,9 @@ def verify(before, restarted):
 def setup():
     kit("rm -rf /tmp/feed; mkdir -p /tmp/feed")
     kit("cat > /tmp/feed/pairs.sh", data=(HERE / "pairs.sh").read_bytes())
+    if ARGS.peek:
+        kit("cat > /tmp/feed/peek && chmod +x /tmp/feed/peek", data=ARGS.peek.read_bytes())
+        say(kit("/tmp/feed/peek --here").strip() + ": " + kit("sha256sum /tmp/feed/peek").split()[0])
     record("kmsg.txt", [KSSH, KIT, "echo $$ > /tmp/feed/kmsg.pid; exec cat /dev/kmsg"])
 
 
@@ -485,7 +496,7 @@ def arguments(text, game=True):
     parser.add_argument("--fes", type=pathlib.Path, required=True, help="a checkout of fes, for its restore check")
     if game:
         parser.add_argument("--game", required=True, help="the ID of a game that is on the kit")
-    parser.set_defaults(game="", plain=False)
+    parser.set_defaults(game="", plain=False, peek=None)
     parser.add_argument("--silent-limit", type=int, default=60, help="end the test when the core stayed silent more often than this")
     return parser
 

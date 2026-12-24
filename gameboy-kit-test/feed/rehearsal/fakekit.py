@@ -1,7 +1,7 @@
 """fakekit.py: a pretend J8G for feed_proof.py: the kit's own host and agent on port 28787, and fes_feed's files under /tmp/fk/root.
 HANG=n: the n-th load in pieces that comes late hangs (0: none). REVIVE=0: only the power switch helps. GONE=1: the kit is off the network after the hang. REFUSE=n: the host refuses the start after n loads.
-NOGAME=1: the game is not there. SILENT=5,9: at these starts the FPGA takes the core, but the core stays silent, and the Menu is loaded again.
-For clock_proof.py: SLOW=n: the n-th start runs at half speed. STILL=n: it never gets past a picture that isn't the cartridge's. Every package but "old" reports its clocks. What its host keeps is in fakestore.py.
+FAILED=n,m: these starts end in an error of another kind, and Stop only works at the third try. MUTE=n: the same for the n-th start, which gets no answer at all. NOGAME=1: the game is not there. SILENT=5,9: at these starts the FPGA takes the core, but the core stays silent, and the Menu is loaded again.
+For clock_proof.py: SLOW=n: the n-th start runs at half speed. STILL=n: it never gets past a picture that isn't the cartridge's. Every package but "old" reports its clocks, three words a second, and PEEK=0 leaves that out. What its host keeps is in fakestore.py.
 GUN=stays: switching its USB port off does nothing. GUN=late: it comes back only when the port is switched on for the second time. GUN=lost: it never comes back. GUN=other: another device is in its place.
 For kernel_proof.py (JOB=kernel) it starts through fakeboot.py. NOTREADY=1: its software does not come up on the new kernel. PIECES=n: the new kernel sends a core in n pieces. SAME=1: the software takes a kernel that its record does not name. ODD=1: the new kernel complains about something, ODD=mild: about something harmless. UPDATE=x: an OS image waits for the next start."""
 import hashlib, http.server, json, os, pathlib, random, shutil, struct, subprocess, sys, threading, time, uuid, zlib
@@ -12,7 +12,7 @@ KERNEL = os.environ.get("JOB") == "kernel"; NOTES = {x: f"{x} kernel\n" for x in
 if KERNEL: import fakeboot
 STORE = None
 if os.environ.get("JOB") in ("leftovers", "clock"): import fakestore as STORE
-K = {"kernel": "old", "up": 0, "state": "idle", "late": 0, "hung": False, "uncertain": False, "loads": 0, "starts": 0, "on": True, "boot": str(uuid.uuid4()), "since": 0, "runs": None, "said": []}
+K = {"kernel": "old", "up": 0, "state": "idle", "late": 0, "hung": False, "uncertain": False, "loads": 0, "starts": 0, "on": True, "boot": str(uuid.uuid4()), "since": 0, "runs": None, "said": 0}
 def uptime(): return float((R / "proc/uptime").read_text().split()[0])
 def screen():
     """The test cartridge's screen as a picture: it counts its frames since the start."""
@@ -76,6 +76,11 @@ class H(http.server.BaseHTTPRequestHandler):
         elif p == "/v1/health": s.out(200, {"target_id": "e2a51a4f-bae2-4041-a4e4-51f6774d4e45", "ready": bool(K["up"]), "boot_id": K["boot"], "artifacts": {"image_sha256": "ab" * 32}, "software": {"active_bundle": "05783db8"}, "api_version": "1"})
         elif p.startswith("/api/v1/session/frame"):
             b = screen(); s.send_response(200); s.send_header("Content-Length", str(len(b))); s.send_header("X-FES-Package-ID", K["runs"] or ""); s.end_headers(); s.wfile.write(b)
+        elif p == "/fake/peek":
+            # As peek.c has it: the shell, then the words since the last time.
+            now = uptime(); new = int(now) - int(K["said"] or now); K["said"] = K["said"] and now
+            text = "shell 1.12 control 00000001 gpo 00000000 gpi 5ca1ab1e status 0000002a display 00000000 reply 00000000 fault 00000000 picture 00a00090 aspect 000a0009\n" + "P=05667c25\nP=20bf0402\nP=40000105\n" * new
+            s.send_response(200); s.send_header("Content-Length", str(len(text))); s.end_headers(); s.wfile.write(text.encode())
         elif p == "/v1/status": s.out(200, {"state": "idle"})
         elif p == "/v1/kit/lease": s.out(200, {"state": "free"})
     def stream(s):
@@ -95,12 +100,14 @@ class H(http.server.BaseHTTPRequestHandler):
         if p.endswith("/launch") and K["loads"] == int(os.environ.get("REFUSE", "-1")): s.out(409, {"error": {"code": "BUSY"}}); return
         if p.endswith("/launch"):
             K["starts"] += 1; K["since"] = uptime(); K["runs"] = STORE.started(json.loads(body)["game_id"]) if STORE else ""; reports = STORE and K["runs"] != os.environ["OLD"]
-            if reports and str(K["starts"]) not in os.environ.get("SILENT", "").split(","): K["said"] += ["P=05667c25", "P=20bf0402", "P=40000105"]
-            (R / "run/mister-runtime.events.json").write_text(json.dumps({"events": [{"kind": "core.uart", "detail": {"line": x, "overflow": False}} for x in K["said"]]}))
+            K["said"] = uptime() if reports else None
         if p.endswith("/launch") and str(K["starts"]) in os.environ.get("SILENT", "").split(","):
             load(2048000); time.sleep(0.3); load(1294336); time.sleep(0.3); load(1294336)
             with open(R / "run/fogcast/software/supervisor.log", "a") as f: f.write("mister-runtime operation=load_core phase=failure system= core=mister.gameboy error=io_failed message=deadline exceeded: the core has not " + ("acknowledged a word, GPI 0x2acc0025" if reports else "taken the last GPO word, GPO 0x00000000") + "\n")
             s.out(500, {"error": {"code": "MISTER_UNAVAILABLE", "message": "MiSTer is unavailable"}}); return
+        if p.endswith("/launch") and str(K["starts"]) == os.environ.get("MUTE"): load(2048000); K.update(state="failed", refuse=2); time.sleep(0.5); s.close_connection = True; return
+        if p.endswith("/launch") and str(K["starts"]) in os.environ.get("FAILED", "").split(","): load(2048000); K.update(state="failed", refuse=2); s.out(500, {"error": {"code": "RUNTIME_TIMEOUT"}}); return
+        if p.endswith("/stop") and K.get("refuse"): K["refuse"] -= 1; s.out(409, {"error": {"code": "RECOVERY_REQUIRED"}}); return
         if p.endswith("/launch"): ok = load(2048000); K["state"] = "active" if ok else "failed"; s.out(200 if ok else 502, {"state": K["state"]})
         elif p.endswith("/stop"): ok = load(1294336); K["state"] = "idle" if ok else "failed"; s.out(200 if ok else 502, {"state": K["state"]})
         elif p == "/fake/ask":

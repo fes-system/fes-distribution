@@ -22,12 +22,14 @@ DE25 kit will do, so the queue needs no --kit. With the kernel before fes PR 107
 A start ends in one of these ways:
 
     silent        the FPGA took the core, but its clock stands still, and after 10 s the kit's software gives up
+    failed        the FPGA took the core, but the start ended in another error, or got no answer
     runs          the core came up, and two pictures 3 s apart show the cartridge at the Game Boy's 59.73 frames a second
     stands still  it came up, but both pictures are the same and not the cartridge's, like the Game Boy's own logo for ever
     odd           anything else; the log has the details
 
-words.txt has what a package that reports its clocks (pll_words.py) said in each start. With --must the job passes only if every
-start of that package runs.
+words.txt has what a package that reports its clocks (pll_words.py) said in each start. The kit's runtime does not log that, so
+--peek FILE brings a small program (peek.c) that reads it from the shell while the core runs, with the shell's own registers.
+With --must the job passes only if every start of that package runs.
 """
 import csv
 import hashlib
@@ -47,7 +49,7 @@ import read_cart  # noqa: E402
 
 FPS = 59.7275
 MARK = rb"\n=== (\S+) ===\n"
-WAYS = ("runs", "silent", "stands still", "odd")
+WAYS = ("runs", "silent", "failed", "stands still", "odd")
 TITLE, CART = "FES Clock Test", mkcart.make(1, 8, 16, 4, "FES GBC TEST")[0]
 CART_ID = hashlib.sha256(CART).hexdigest()
 
@@ -157,17 +159,18 @@ def look(phase, name, package):
     for file, data in zip(files[::2], files[1::2]):
         (folder / file.decode()).write_bytes(data)
     times = {(start, n): (before + after) / 2 for start, n, before, after in job.LOOKS}
-    lines = [re.match(re.escape(phase) + r": [\d.]+ (start|silent) \d+ ([\d.]+) s", x) for x in (OUT / "lines.txt").read_text().splitlines()]
+    lines = [re.match(re.escape(phase) + r": [\d.]+ (start|silent|failed) \d+ ([\d.]+) s", x) for x in (OUT / "lines.txt").read_text().splitlines()]
     for start, line in enumerate([x for x in lines if x], 1):
-        words = (folder / f"{start}.words").read_text().splitlines() if (folder / f"{start}.words").exists() else []
-        row = {"round": phase, "package": name, "start": start, "how": "silent", "answer after": float(line[2]), "words": "; ".join(words)}
+        words = [x for x in (folder / f"{start}.words").read_text(errors="replace").splitlines() if x.strip()] if (folder / f"{start}.words").exists() else []
+        said = list(dict.fromkeys(x for x in words if re.fullmatch(pll_words.WORD, x)))  # it says the same again and again
+        row = {"round": phase, "package": name, "start": start, "how": line[1], "answer after": float(line[2]), "words": "; ".join(said)}
         STARTS.append(row)
-        if line[1] != "silent":
+        if line[1] == "start":
             row["how"], row["frames a second"], seen = pictures(folder, start, package, times)
             if row["how"] != "runs":
                 job.say(f"{phase}, start {start}: {row['how']}: {json.dumps(seen)[:900]}")
         with open(OUT / "words.txt", "a") as f:
-            f.writelines([f"{phase}, start {start}: {row['how']}\n"] + [f"    {x} {pll_words.decoded(x)}\n" for x in words])
+            f.writelines([f"{phase}, start {start}: {row['how']}\n"] + [f"    {x} {pll_words.decoded(x)}\n" for x in said])
 
 
 def result():
@@ -182,7 +185,7 @@ def result():
         rows = [x for x in STARTS if x["package"] == name]
         speed = [x["frames a second"] for x in rows if x["how"] == "runs"]
         job.say(f"{name}: {len(rows)} starts: " + ", ".join(f"{sum(x['how'] == way for x in rows)} {way}" for way in WAYS) + f"; {min(speed, default=0)} to {max(speed, default=0)} frames a second; "
-                f"the kit answered after {sorted(x['answer after'] for x in rows if x['how'] != 'silent')} s")
+                f"the kit answered after {sorted(x['answer after'] for x in rows if x['how'] not in ('silent', 'failed'))} s")
     if ARGS.must:
         rows, wanted = [x["how"] for x in STARTS if x["package"] == ARGS.must], sum(starts for name, starts in ROUNDS if name == ARGS.must)
         job.say(f"RESULT: {'PASS' if rows == ['runs'] * wanted else 'FAIL'}: {rows.count('runs')} of {wanted} starts of {ARGS.must} run")
@@ -235,6 +238,7 @@ def device(text):
 if __name__ == "__main__":
     options = job.feeding(job.arguments(__doc__, game=False), always=False)
     options.add_argument("--plain", action="store_true", help="an ordinary kit test, without fes_feed, on any DE25 kit")
+    options.add_argument("--peek", type=pathlib.Path, metavar="FILE", help="peek.c, built for the kit")
     options.add_argument("--package", type=named, action="append", required=True, help="NAME=FILE: a package, the file named after its ID; can come several times")
     options.add_argument("--rounds", required=True, help="which package is started how often, in this order: \"NAME 5, OTHER 15, ...\"")
     options.add_argument("--unplug", type=device, metavar="PLACE=ID", help="the USB device that is cut off in the rounds called NAME/off")

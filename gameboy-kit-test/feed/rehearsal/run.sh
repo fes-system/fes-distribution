@@ -9,6 +9,7 @@ fake rmmod 'rm -rf /tmp/fk/root/sys/module/fes_feed; : > /tmp/fk/root/proc/modul
 fake sleep 'U=/tmp/fk/root/proc/uptime; if [ $1 -gt 2 ]; then read u i < $U; awk "BEGIN { printf \"%.2f 50.00\n\", $u + $1 }" > $U.$$ && mv $U.$$ $U; fi; /bin/sleep 0.01'
 fake mount '[ "$2" = bind ] && cp "$3" "$4" || mkdir -p /tmp/fk/root/tmp/feed/debug/dynamic_debug'; fake umount 'rm -rf /tmp/fk/root/tmp/feed/debug'; fake uname 'echo 6.12.11-fes-de25-owner'
 fake df 'printf "Filesystem 1K-blocks Used Available Use%% Mounted on\n/dev/mmcblk0p1 2000000 612704 1387296 31%% /media/fat\n"'; fake ip 'echo "    inet 127.0.0.1/24 brd 127.0.0.255 scope global eth0"'; fake software 'curl -s -X POST http://127.0.0.1:28787/fake/software > /dev/null'
+printf '#!/bin/bash\n[ "$1" = --here ] && echo "peek runs here" || curl -s http://127.0.0.1:28787/fake/peek\n' > /tmp/fk/peek
 [ -z "$NOMODULE" ] || fake insmod 'echo "insmod: Invalid argument" >&2; exit 1'
 # The card's files, and the kernel build that comes to it: a small kernel that U-Boot can start.
 B=/tmp/fk/root/media/fat; mkdir -p $B/FES $B/fogcast/releases; cp ${KERNEL:=/tmp/kfix/vmk/arch/arm64/boot/Image} /tmp/fk/kernel/Image; cp ${DTB:=/tmp/kfix/vm/board.dtb} /tmp/fk/kernel/de25-owner.dtb; cp $DTB $B/socfpga_agilex5_de25_nano.dtb
@@ -29,7 +30,7 @@ ARGS=(--run-dir /tmp/fk/run --fes /tmp/fk/fes --game fpga-grey) MODULE=(--module
 case "$JOB" in
 leftovers) RUN=($H/../leftovers.py "${ARGS[@]}" ${LOOK:+--look});;
 kernel) RUN=($H/kernel.py "${ARGS[@]}" --kernel /tmp/fk/kernel --starts "${STARTS:-4}");;
-clock) [ -z "$PLAIN" ] || MODULE=(--plain); RUN=($H/../clock_proof.py --run-dir /tmp/fk/run --fes /tmp/fk/fes "${MODULE[@]}" ${LIMIT:+--silent-limit $LIMIT} ${UNPLUG:+--unplug $UNPLUG} --rounds "${ROUNDS:-old 2, a 3, b 2, a 1}" ${MUST:+--must $MUST})
+clock) [ -z "$PLAIN" ] || MODULE=(--plain); [ "$PEEK" = 0 ] || MODULE+=(--peek /tmp/fk/peek); RUN=($H/../clock_proof.py --run-dir /tmp/fk/run --fes /tmp/fk/fes "${MODULE[@]}" ${LIMIT:+--silent-limit $LIMIT} ${UNPLUG:+--unplug $UNPLUG} --rounds "${ROUNDS:-old 2, a 3, b 2, a 1}" ${MUST:+--must $MUST})
 	for x in old a b; do RUN+=(--package $x=/tmp/fk/$(package $x).fcore); done;;
 *) RUN=($H/../feed_proof.py "${ARGS[@]}" "${MODULE[@]}"); [ -z "$ONLY" ] || RUN+=(--only "$ONLY");;
 esac
