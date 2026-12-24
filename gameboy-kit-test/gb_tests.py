@@ -4,6 +4,7 @@ gb1: our two test cartridges (a .gb and a .gbc), the two acid2 pictures and a fe
 gb2: from the kit itself, for fes PRs 1013 and 1028. The kit's own host scans two small test cartridges, its own screen finds and starts them, and a keyboard and a pad made on the kit (kithand) do what a person would. It puts everything back.
 gb4: fes PR 1036, Stop with a core that never finishes reading its save.
 gb5: fes PR 1037, the game count on the SYSTEMS wall, with gb2's folders and hands."""
+import contextlib
 import hashlib
 import math
 import os
@@ -220,6 +221,10 @@ def gb_session(label, gid, package, play):
 
 
 def gb4():
+    with whole_cores(): gb_hung_save()
+
+
+def gb_hung_save():
     """fes PR 1036: Stop ends a core that never finishes reading its save, and leaves that save alone. An early package is such a core. The pinned one saves as before, also when Stop comes right after the start."""
     slug = "gbc-test"; system, title, want, wait, _ = CARTS[slug]; right = lambda r: r["ok"] and all(r[k] == v for k, v in want.items())  # noqa: E731
     gid = gb_find({slug: (system, title)})[slug]; rc, _, text = host.cli("core-install", str(W / "pkg1" / f"{EARLY}.fcore")); note("kit", "early package on the PC host", not rc, text[:300])
@@ -240,6 +245,16 @@ def gb4():
     _, n = gb_session("at-once", gid, PKG.stem, at_once); note("save", "at-once", not n, "Stop right after the start"); c, n = gb_session("last", gid, PKG.stem, settle)
     # The start before may have ended before the cartridge counted it.
     note("save", "last", right(c) and c["saved"] == "OK" and starts(c) - starts(b) in (1, 2) and not n, json.dumps(c)); time.sleep(5); s = shot("home"); note("home", "Home after the last Stop", bool(s) and s["colours"] > 2, json.dumps(s))
+
+
+@contextlib.contextmanager
+def whole_cores():
+    """The kits' present kernel sends a core to the FPGA in pieces, and a late one can hang it until the kit's power is off (fes issue 96, fixed by PR 1070). So these tests let our own driver send each core whole. It leaves nothing on the kit, and a restart ends it at once."""
+    ko, last = K / "cart" / "fes_feed.ko", "/sys/module/fes_feed/parameters/last"
+    if not ko.exists(): note("kit", "cores go to the FPGA whole", None, "no: the job has no fes_feed.ko"); yield; return
+    kit("cat > /tmp/fes_feed.ko", data=ko.read_bytes()); kit("insmod /tmp/fes_feed.ko whole=1; rm /tmp/fes_feed.ko"); note("kit", "cores go to the FPGA whole", kit("cat /sys/module/fes_feed/parameters/whole").strip() == "Y", "fes_feed is in the kernel")
+    try: yield
+    finally: guard("kit", "FPGA loads by our driver", lambda: note("kit", "FPGA loads by our driver", None, kit(f"cat {last}; rmmod fes_feed; grep fes_feed /proc/modules || echo and it is out again")[:600]))
 
 
 OWN = "http://127.0.0.1:8787/api/v1/"  # the kit's own host
@@ -320,14 +335,21 @@ def own_libraries(was, kind="undo"):
     now = own("library/settings").get("libraries"); return note(kind, "libraries", now == was["libraries"], json.dumps([r.get("error"), r.get("body"), now])[:500])
 
 
+# What the launcher calls the entries it makes for our two cartridges on a kit.
+KLEFT = ("fpga-fes-grey-test-2-72e75fff5d55", "fpga-fes-colour-test-2-22de40cb0ef6")
+
+
 def own_tidy():
-    """Takes away what an earlier run left behind because its kit hung. Our folders among the library's say that there was one, and then our entries, package, selection and catalog entry are its too."""
+    """Takes away what an earlier run left behind because its kit hung. Our folders among the library's say that there was one, or our package, or an entry that uses it. Then our entries, folders, package, selection and catalog entry are all its."""
     now = own("library/settings")["libraries"]; clean = [x for x in now if "/gb2-test-games/" not in x["root"]]
-    if clean == now: return
-    packages = pc("/api/v1/target/core-packages"); (OUT / "kit-left-behind.json").write_text(json.dumps({"libraries": now, "packages": packages, "entries": own("library/core-entries")}, indent=1)); info = own_info(); record = kit(f"cat {info} 2>/dev/null || true", binary=True)
+    packages = pc("/api/v1/target/core-packages"); entries = [e for e in (own("library/core-entries/" + x) for x in sorted({*KLEFT, *(e["game_id"] for e in own("library/core-entries").get("entries", []))})) if e.get("package_id") == PKG.stem]
+    if clean == now and not entries and PKG.stem not in {p["package_id"] for p in packages["packages"]}: return
+    info = own_info(); record = kit(f"cat {info} 2>/dev/null || true", binary=True); (OUT / "kit-left-behind.json").write_text(json.dumps({"libraries": now, "packages": packages, "entries": entries}, indent=1))
     was = {"libraries": clean, "packages": {"packages": [p for p in packages["packages"] if p["package_id"] != PKG.stem], "selections": [s for s in packages["selections"] if s["core_id"] != ME]}}
     if any(s["core_id"] == ME and s["package_id"] != PKG.stem for s in packages["selections"]) or record not in (b"", json.dumps(RECORD).encode()): raise RuntimeError("what is on the kit is not only ours: see kit-left-behind.json")
     ok = own_forget({slug: g["id"] for slug, (_, title, _) in KCARTS.items() for g in own("games?limit=10&availability=all&q=" + urllib.parse.quote(title)).get("games", []) if g["title"] == title}, "tidy")
+    for e in entries:  # the ones that no scanned game led to
+        if "error" not in own("library/core-entries/" + e["game_id"]): ok = own_remove(e, "entry " + e["game_id"], "tidy") and ok
     ok = own_libraries(was, "tidy") and ok; kit(f"rm -rf {KGAMES}"); ok = own_package(was, "tidy") and ok; own_no_info(info)
     if not ok: raise RuntimeError("the earlier run's things are not all gone")
 
@@ -362,15 +384,19 @@ def own_setup(undo, was):
     return hands, games
 
 
+def own_remove(e, label, kind="undo"):
+    """Removes one entry that the launcher made. The host keeps such an entry to itself and takes it away only once it is an ordinary one, which giving its file a name makes it."""
+    m = e["media"][0]; at = "library/core-entries/" + e["game_id"]
+    named = own(at + "/media-name", {"unit": 0, "expected_package_id": PKG.stem, "media_id": m["media_id"], "media_name": m["name"]}, "PUT"); gone = own(at, None, "DELETE"); left = [x["game_id"] for x in own("library/core-entries").get("entries", [])]
+    return note(kind, label, gone.get("game_id") == e["game_id"] and e["game_id"] not in left, json.dumps({"entry": e["game_id"], "named": named.get("error", "ok"), "removed": gone})[:500])
+
+
 def own_forget(games, kind="undo"):
-    """Removes the entries the launcher made for the two cartridges. The host keeps such an entry to itself and takes it away only once it is an ordinary one, which giving its file a name makes it. The call that finds one makes it if it was never there."""
+    """Removes the entries the launcher made for the two cartridges. The call that finds one makes it if it was never there."""
     good = []
     for slug, gid in games.items():
         e = own("library/local-core-entry", {"package_id": PKG.stem, "game_id": gid}); ids.add(e.get("game_id") or gid)
-        if not e.get("media"): good.append(note(kind, "entry " + slug, False, json.dumps(e)[:500])); continue
-        m = e["media"][0]; at = "library/core-entries/" + e["game_id"]
-        named = own(at + "/media-name", {"unit": 0, "expected_package_id": PKG.stem, "media_id": m["media_id"], "media_name": m["name"]}, "PUT"); gone = own(at, None, "DELETE"); left = [x["game_id"] for x in own("library/core-entries").get("entries", [])]
-        good.append(note(kind, "entry " + slug, gone.get("game_id") == e["game_id"] and e["game_id"] not in left, json.dumps({"entry": e["game_id"], "named": named.get("error", "ok"), "removed": gone})[:500]))
+        good.append(own_remove(e, "entry " + slug, kind) if e.get("media") else note(kind, "entry " + slug, False, json.dumps(e)[:500]))
     return all(good)
 
 
@@ -475,6 +501,10 @@ def own_screen(undo):
 
 
 def gb2(test=own_screen):
+    with whole_cores(): own_run(test)
+
+
+def own_run(test):
     undo = []
     try: own_tidy(); test(undo)
     finally:

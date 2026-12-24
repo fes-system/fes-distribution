@@ -87,10 +87,15 @@ What both change on the kit, and undo even when they fail: the core package and 
 `/tmp/kithand`. What stays: the two cartridges (128 KB each) as unused media in the kit host's library until its next
 clean-up, and the hidden rows that keep the names of the removed entries.
 
-When the kit hangs, nothing is undone. The next run then finds our folders in the library and first takes away what that run
-left (`own_tidy()`; what was there goes to `kit-left-behind.json`). It stops if the core or its catalog entry is not ours. The
-saves of that run are not its business: the harness compares the kit's `core-data` with the state before the job, so they
-have to go before its first look, by name.
+When the kit hangs, nothing is undone. The next run takes away what that run left before it starts (`own_tidy()`; what was
+there goes to `kit-left-behind.json`). It knows an earlier run by our folders in the library, our package, or the entries that
+use the package, whichever is still there. It stops if the core or its catalog entry is not ours. The saves of that run are not
+its business: the harness compares the kit's `core-data` with the state before the job, so they have to go before its first
+look, by name.
+
+The kits' present kernel can hang the FPGA while it loads a core (fes issue 96). `whole_cores()` therefore puts our own driver
+from `feed/module` into the kit's kernel for the time of a test, if the job has it as `cart/fes_feed.ko`: it hands each core
+over in one go, as the kernel of fes PR 1070 does.
 
 An entry that a launch makes can't be removed while the host counts it as its own: `DELETE` answers 404. Giving its file a
 name (the same one) makes it an ordinary entry, which can go.
@@ -101,7 +106,8 @@ with nothing in between is in the list once.
 `rehearsal/mock2.py` runs `gb2()`, or `gb5()` with `JOB=gb5`, without a kit: with the real kit host (`fogcast-api -kit` on port
 18787) and a pretend launcher, core and PC host. `CRASH=1` makes the setup screen fail, `NOSTART=1` one Enter start nothing,
 `OLDSELECT=1` any Select open the setup screen, and `OLDCOUNT=1` the tile say what it said before; each must show as FAIL.
-With `LEFT=1` an earlier run ended with its kit during a game; the test must clear that away and pass.
+With `LEFT=1` an earlier run ended with its kit during a game; the test must clear that away and pass. `LEFT=2` is the same with
+that run's folders gone from the library already.
 `rehearsal/mock4.py` does the same for `gb4()`, with everything pretended: `OLDSTOP=1` for a Stop that can't end the core, and
 `LOSE=1` for one that writes over the save.
 
@@ -113,6 +119,8 @@ against the kit's own) and never part of an image.
 
 `feed/vm` plays it on an emulated board, with the boot firmware's own hand-over code (`bl31_part.inc`, word for word from TF-A)
 and a simple model of the FPGA's controller that can be told to hang when it runs dry. `result-20261224.txt` is what that gave.
+`feed/vm/compare` plays the kernel's own driver there, before (`soc_old.c`) and after (`soc_new.c`) fes PR 1070: both are the
+kernel's `drivers/fpga/stratix10-soc.c` with the FES patches of that state.
 
 `feed/feed_proof.py` is the job for Powerboat's kit queue, for J8G only, and `feed/pairs.sh` its loop on the kit: it starts and
 stops a game that is there already, first with the whole core in one go while CPU 0 is busy (200 loads), then in pieces with the

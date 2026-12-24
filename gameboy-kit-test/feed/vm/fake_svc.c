@@ -27,6 +27,8 @@ module_param(consumed, uint, 0444);
 static struct { u32 bytes; u64 at; } queue[64];
 static uint head, tail, answers;
 static u64 busy_until;
+static uint dry_max;	/* microseconds: the longest time the SDM waited for more in the middle of a core */
+module_param(dry_max, uint, 0644);
 
 static void sdm(void)
 {
@@ -39,6 +41,8 @@ static void sdm(void)
 			hung = true;
 			break;
 		}
+		if (consumed && at > busy_until)
+			dry_max = max_t(uint, dry_max, (at - busy_until) / 1000);
 		end = start + (u64)queue[head % 64].bytes * 1000 / rate;
 		if (end > now)
 			break;

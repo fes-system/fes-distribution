@@ -1,0 +1,52 @@
+The kernel's FPGA driver before (old) and after (new) fes PR 1070, 24 December 2026: 25 loads of each size with an idle CPU
+and with CPU 0 busy for 30 of every 35 ms, then loads on a pretend controller that hangs once it is without data for 1 ms.
+The pretend controller takes 512 KiB in 4 ms, as the real one does. Times are the emulator's, so only their order counts.
+
+DRIVER old: 0 0 0
+RESULT old idle 524288: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 83 ms a load
+RESULT old idle 1294336: 0 of 25 failed, up to 3 calls, dry for up to 0 us, 90 ms a load
+RESULT old idle 2048000: 0 of 25 failed, up to 4 calls, dry for up to 0 us, 101 ms a load
+RESULT old idle 2158592: 0 of 25 failed, up to 5 calls, dry for up to 6482 us, 104 ms a load
+RESULT old idle 3932160: 0 of 25 failed, up to 8 calls, dry for up to 6388 us, 119 ms a load
+RESULT old idle 4161536: 0 of 25 failed, up to 8 calls, dry for up to 6946 us, 121 ms a load
+RESULT old idle 4194240: 0 of 25 failed, up to 8 calls, dry for up to 7119 us, 121 ms a load
+RESULT old idle 4194304: 0 of 25 failed, up to 8 calls, dry for up to 6892 us, 121 ms a load
+RESULT old idle 5000000: 0 of 25 failed, up to 10 calls, dry for up to 7090 us, 135 ms a load
+RESULT old idle 8000000: 0 of 25 failed, up to 16 calls, dry for up to 7155 us, 168 ms a load
+RESULT old busy 524288: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 166 ms a load
+RESULT old busy 1294336: 0 of 25 failed, up to 3 calls, dry for up to 0 us, 166 ms a load
+RESULT old busy 2048000: 0 of 25 failed, up to 4 calls, dry for up to 0 us, 198 ms a load
+RESULT old busy 2158592: 0 of 25 failed, up to 5 calls, dry for up to 57394 us, 236 ms a load
+RESULT old busy 3932160: 0 of 25 failed, up to 8 calls, dry for up to 58909 us, 264 ms a load
+RESULT old busy 4161536: 0 of 25 failed, up to 8 calls, dry for up to 58876 us, 269 ms a load
+RESULT old busy 4194240: 0 of 25 failed, up to 8 calls, dry for up to 59307 us, 268 ms a load
+RESULT old busy 4194304: 0 of 25 failed, up to 8 calls, dry for up to 93107 us, 273 ms a load
+RESULT old busy 5000000: 0 of 25 failed, up to 10 calls, dry for up to 64984 us, 311 ms a load
+RESULT old busy 8000000: 0 of 25 failed, up to 16 calls, dry for up to 67561 us, 417 ms a load
+[   97.498516] fake service: buffer claim failed, status 0x1
+HANG old: result -14 after 2 good loads of up to 4194240 bytes with a busy CPU
+COMPLAINTS 0
+
+DRIVER new: 0 0 0
+RESULT new idle 524288: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 86 ms a load
+RESULT new idle 1294336: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 94 ms a load
+RESULT new idle 2048000: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 100 ms a load
+RESULT new idle 2158592: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 101 ms a load
+RESULT new idle 3932160: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 118 ms a load
+RESULT new idle 4161536: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 118 ms a load
+RESULT new idle 4194240: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 117 ms a load
+RESULT new idle 4194304: 0 of 25 failed, up to 2 calls, dry for up to 0 us, 121 ms a load
+RESULT new idle 5000000: 0 of 25 failed, up to 3 calls, dry for up to 0 us, 129 ms a load
+RESULT new idle 8000000: 0 of 25 failed, up to 6 calls, dry for up to 0 us, 159 ms a load
+RESULT new busy 524288: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 162 ms a load
+RESULT new busy 1294336: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 199 ms a load
+RESULT new busy 2048000: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 199 ms a load
+RESULT new busy 2158592: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 202 ms a load
+RESULT new busy 3932160: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 223 ms a load
+RESULT new busy 4161536: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 226 ms a load
+RESULT new busy 4194240: 0 of 25 failed, up to 1 calls, dry for up to 0 us, 234 ms a load
+RESULT new busy 4194304: 0 of 25 failed, up to 2 calls, dry for up to 5748 us, 239 ms a load
+RESULT new busy 5000000: 0 of 25 failed, up to 3 calls, dry for up to 7736 us, 237 ms a load
+RESULT new busy 8000000: 0 of 25 failed, up to 6 calls, dry for up to 26452 us, 321 ms a load
+HANG new: result 0 after 200 good loads of up to 4194240 bytes with a busy CPU
+COMPLAINTS 0

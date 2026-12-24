@@ -10,7 +10,7 @@ time = T()
 from mkcart import glyph
 K = pathlib.Path("/tmp/kt2"); subprocess.run(["rm", "-rf", str(K)]); DIR = os.environ.get("JOB", "gb2"); OUT = K / "out"; OUT.mkdir(parents=True); (K / "cart").mkdir(); API = "http://pc"; DATA = "/data"; ME = "mister.gameboy"; KIT = "D25"; PKG = pathlib.Path("/x/" + "37" * 32 + ".fcore")
 for f in ("read_cart.py", "mkcart.py", "gbasm.py"): (K / "cart" / f).write_bytes((HERE.parent / f).read_bytes())
-(K / "cart" / "kithand").write_bytes(b"\x7fELF")
+(K / "cart" / "kithand").write_bytes(b"\x7fELF"); (K / "cart" / "fes_feed.ko").write_bytes(b"\x7fELF")
 UP, DOWN, LEFT, RIGHT, A, B, START, SELECT = range(100, 108); ids, LAST, rows = set(), [0], []
 S = G / "state.json"; S.write_text(json.dumps(dict(q="", typing=False, focus=None, game=None, starts={}, titles=dict(grey="fes grey test", colour="fes colour test"), bench=False, held=0, seen=0)))
 st = lambda: json.loads(S.read_text())
@@ -62,14 +62,19 @@ class Host:
             if m == "DELETE": kitpk["packages"] = [p for p in kitpk["packages"] if p["package_id"] not in u]; return io.BytesIO(b"")
             raise SystemExit("what is " + u)
     def req(s, p, d=None, timeout=0): return {}
-host = Host(); made = {}; named = set(); LOG = str(G / "kit.log")
+host = Host(); made = {}; named = set(); gone = set(); NAMES = {"grey": "FES Grey Test.gb", "colour": "FES Colour Test.gbc"}; LOG = str(G / "kit.log")
 pathlib.Path(LOG).write_text("tenfoot: menu present acknowledged seq=300 generation=4 displayed_sequence=50 path=present suppressed=2\n")
 def refused():
     """The kit's log lines for the test's own pictures while the core has none, and for a few frames that the display refused."""
     lines = ['{"level":"INFO","msg":"request","method":"GET","path":"/v1/display/frame","status":422,"error_code":"UNSUPPORTED_OPERATION"}']
     lines += [f"tenfoot: menu present acknowledged seq={a} generation=4 displayed_sequence={b} path=present suppressed=2" for a, b in ((308, 55), (318, 62))]
     with open(LOG, "a") as f: f.writelines(x + "\n" for x in lines)
+def feed(cmd):
+    """Our driver in the pretend kernel."""
+    print("   kit", cmd)
+    return "Y\n" if cmd.startswith("cat /sys/module/fes_feed/parameters/whole") else "load 12: 2048000 bytes whole result 0: s1@300 a2@400 c1@500 a4@9000 e0@9500\nand it is out again\n" if "rmmod" in cmd else ""
 def kit(cmd, data=None, timeout=60, binary=False):
+    if "fes_feed" in cmd: return feed(cmd)
     print("   kit", cmd[:170], f"<{len(data)} bytes" if data and len(data) > 200 else data or "")
     d = st(); m = re.search(r"-X (\w+) .*?api/v1/([^']*)", cmd); r = None
     if m:
@@ -78,9 +83,13 @@ def kit(cmd, data=None, timeout=60, binary=False):
         elif p == "session/stop": d["game"] = None; S.write_text(json.dumps(d)); r = {"state": "idle"}
         elif p == "kit/local-cores": r = {"cores": [{"core_id": s["core_id"], "package_id": s["package_id"], "cartridge": True} for s in kitpk["selections"]]}
         elif p == "library/local-core-entry":
-            b = json.loads(data); g = "grey" if b["game_id"].startswith("gb-") else "colour"; e = made.setdefault(g, "fpga-" + g); r = {"game_id": e, "media": [{"unit": 0, "role": "blob", "media_id": "bb", "name": {"grey": "FES Grey Test.gb", "colour": "FES Colour Test.gbc"}[g]}]}
+            b = json.loads(data); g = "grey" if b["game_id"].startswith("gb-") else "colour"; e = made.setdefault(g, dict(zip(NAMES, KLEFT))[g]); gone.discard(e); r = {"game_id": e, "media": [{"unit": 0, "role": "blob", "media_id": "bb", "name": NAMES[g]}]}
         elif p.startswith("debug/ui-events"): r = {"events": [e for e in d.get("events", []) if e["sequence"] > int(p.rpartition("=")[2])]}; refused()
         elif p == "library/core-entries" and w == "GET": r = {"entries": [{"game_id": e} for e in named]}
+        elif p.startswith("library/core-entries/") and w == "GET":
+            e = p.split("/")[-1]; g = next((g for g, x in made.items() if x == e and x not in gone), None)
+            if not g: return '{"error":{"code":"ROM_NOT_FOUND","message":"catalog game was not found"}}\n404'
+            r = {"game_id": e, "package_id": PKG.stem, "media": [{"unit": 0, "role": "blob", "media_id": "bb", "name": NAMES[g]}]}
         elif p.endswith("/media-name"):  # as the real host has it: a helper that got a name is an ordinary entry
             e = p.split("/")[-2]
             if e not in (*made.values(), "fpga-fes-grey-test-ef55f3306188"): return '{"error":{"code":"ROM_NOT_FOUND","message":"catalog game was not found"}}\n404'
@@ -88,7 +97,7 @@ def kit(cmd, data=None, timeout=60, binary=False):
         elif p.startswith("library/core-entries/") and w == "DELETE":
             e = p.split("/")[-1]
             if e not in named: return '{"error":{"code":"ROM_NOT_FOUND","message":"catalog game was not found"}}\n404'
-            named.discard(e); r = {"game_id": e}
+            named.discard(e); gone.add(e); r = {"game_id": e}
         if r is not None: return json.dumps(r) + "\n200"
     if cmd.startswith("fes-kit-software"): cmd = "/tmp/gb2/bin/" + cmd
     cmd = cmd.replace("/run/fogcast/fesdata3", "/tmp/gb2/fes").replace("/media/fat/fogcast/state", "/tmp/gb2/state").replace("/tmp/kithand", "/tmp/gb2/kithand").replace("127.0.0.1:8787", "127.0.0.1:18787")
@@ -104,7 +113,7 @@ exec(compile(pathlib.Path("/home/user/fes-distribution/gameboy-kit-test/gb_tests
 if os.environ.get("BREAK"):  # an error in the middle: everything must still be undone
     def own_pads(*a): raise KeyboardInterrupt("stopped by the watchdog")
 if os.environ.get("LEFT"):  # an earlier run whose kit hung during its first game: nothing of it is undone
-    hands, games = own_setup([], own_before([])); own_play(hands, "lost", "grey", games["grey"]); hands.close(); d = st(); d.update(game=None, count=None, wall=False, core=False); S.write_text(json.dumps(d)); rows.clear(); print("the kit is back, with what that run left")
+    was = own_before([]); hands, games = own_setup([], was); own_play(hands, "lost", "grey", games["grey"]); hands.close(); os.environ["LEFT"] == "2" and own_libraries(was); d = st(); d.update(game=None, count=None, wall=False, core=False); S.write_text(json.dumps(d)); rows.clear(); print("the kit is back, with what that run left" + (", but its folders are out of the library" if os.environ["LEFT"] == "2" else ""))
 try: globals()[DIR]()
 except BaseException as e: print("ended by", type(e).__name__, e)
 print("failures", [r for r in rows if r[2] is not None and not r[2]]); print("left in the folders", subprocess.run("find /tmp/gb2 -newer /tmp/gb2/bin/fes-kit-software | sort", shell=True, capture_output=True, text=True).stdout); print("packages", kitpk)

@@ -1,0 +1,3 @@
+obj-m := fake_svc.o try_load.o soc_old.o soc_new.o
+CFLAGS_soc_old.o := -DCONFIG_FES_DE25_DMA_PLATFORM=1
+CFLAGS_soc_new.o := -DCONFIG_FES_DE25_DMA_PLATFORM=1
