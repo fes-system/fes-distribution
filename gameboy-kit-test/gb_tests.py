@@ -584,6 +584,7 @@ def own_tile(undo):
     at, _ = own_play(hands, "tile-play", "grey", games["grey"]); own_stop(hands, "tile-play", at); own_wall(hands, "tile-played", start + 2)
     now = own("library/settings"); keep = [{k: x[k] for k in ("id", "system", "root")} for x in now["libraries"] if not x["root"].endswith("/gb2-test-games/gbc")]
     r = own("library/settings", {"libraries": keep, "expected_libraries_revision": now["libraries_revision"]}, "PATCH"); note("kit", "one folder removed", "error" not in r and len(keep) == len(now["libraries"]) - 1, json.dumps(r)[:300])
+    if "error" not in r: del games["colour"]  # never played, so it has no entry to remove, and the kit no longer knows it
     end = time.time() + 60
     while own_count() != start + 1 and time.time() < end: time.sleep(1)
     # Home reads its counts again when another screen closes: the machine's own, which lists what is left.

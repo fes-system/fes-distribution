@@ -80,7 +80,9 @@ def kit(cmd, data=None, timeout=60, binary=False):
         elif p == "session/stop": d["game"] = None; S.write_text(json.dumps(d)); r = {"state": "idle"}
         elif p == "kit/local-cores": r = {"cores": [{"core_id": s["core_id"], "package_id": s["package_id"], "cartridge": True} for s in kitpk["selections"]]}
         elif p == "library/local-core-entry":
-            b = json.loads(data); g = "grey" if b["game_id"].startswith("gb-") else "colour"; e = made.setdefault(g, dict(zip(NAMES, KLEFT))[g]); gone.discard(e); r = {"game_id": e, "media": [{"unit": 0, "role": "blob", "media_id": "bb", "name": NAMES[g]}]}
+            b = json.loads(data); g = "grey" if b["game_id"].startswith("gb-") else "colour"
+            if b["game_id"] not in [x["id"] for x in own("games?limit=10&availability=all&q=" + urllib.parse.quote(dict(grey="FES Grey Test", colour="FES Colour Test")[g])).get("games", [])]: return '{"error":{"code":"ROM_NOT_FOUND","message":"catalog game was not found"}}\n404'  # its folder is gone
+            e = made.setdefault(g, dict(zip(NAMES, KLEFT))[g]); gone.discard(e); r = {"game_id": e, "media": [{"unit": 0, "role": "blob", "media_id": "bb", "name": NAMES[g]}]}
         elif p.startswith("debug/ui-events"): r = {"events": [e for e in d.get("events", []) if e["sequence"] > int(p.rpartition("=")[2])]}; refused()
         elif p == "library/core-entries" and w == "GET": r = {"entries": [{"game_id": e} for e in named]}
         elif p.startswith("library/core-entries/") and w == "GET":
