@@ -87,6 +87,11 @@ What both change on the kit, and undo even when they fail: the core package and 
 `/tmp/kithand`. What stays: the two cartridges (128 KB each) as unused media in the kit host's library until its next
 clean-up, and the hidden rows that keep the names of the removed entries.
 
+When the kit hangs, nothing is undone. The next run then finds our folders in the library and first takes away what that run
+left (`own_tidy()`; what was there goes to `kit-left-behind.json`). It stops if the core or its catalog entry is not ours. The
+saves of that run are not its business: the harness compares the kit's `core-data` with the state before the job, so they
+have to go before its first look, by name.
+
 An entry that a launch makes can't be removed while the host counts it as its own: `DELETE` answers 404. Giving its file a
 name (the same one) makes it an ordinary entry, which can go.
 
@@ -96,5 +101,6 @@ with nothing in between is in the list once.
 `rehearsal/mock2.py` runs `gb2()`, or `gb5()` with `JOB=gb5`, without a kit: with the real kit host (`fogcast-api -kit` on port
 18787) and a pretend launcher, core and PC host. `CRASH=1` makes the setup screen fail, `NOSTART=1` one Enter start nothing,
 `OLDSELECT=1` any Select open the setup screen, and `OLDCOUNT=1` the tile say what it said before; each must show as FAIL.
+With `LEFT=1` an earlier run ended with its kit during a game; the test must clear that away and pass.
 `rehearsal/mock4.py` does the same for `gb4()`, with everything pretended: `OLDSTOP=1` for a Stop that can't end the core, and
 `LOSE=1` for one that writes over the save.

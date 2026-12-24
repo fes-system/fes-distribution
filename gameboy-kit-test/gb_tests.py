@@ -296,31 +296,56 @@ def own_idle(seconds):
         time.sleep(1)
 
 
+def own_info():
+    """Where the launcher keeps what the catalog says about this core."""
+    conf = kit("p=$(pidof fogcast-tenfoot); tr '\\0' '\\n' < /proc/${p%% *}/environ | sed -n 's/^XDG_CONFIG_HOME=//p'").strip() or "/media/fat/fogcast/state"
+    return f"{conf}/FogCast/core-info/{ME}.json"
+
+
+def own_no_info(info):
+    kit(f"rm -f {info}; rmdir $(dirname {info}) 2>/dev/null || true")
+
+
+def own_package(was, kind="undo"):
+    """The kit's core packages and selections as they were."""
+    pid = PKG.stem; had = {p["package_id"] for p in was["packages"]["packages"]}; sel = {s["core_id"]: s["package_id"] for s in was["packages"]["selections"]}.get(ME)
+    r = [pc(f"/api/v1/target/core-selections/{ME}", {"package_id": sel}, "PUT") if sel else pc(f"/api/v1/target/core-selections/{ME}", {"expected_package_id": pid}, "DELETE")]
+    if pid not in had: r.append(pc(f"/api/v1/target/core-packages/{pid}", None, "DELETE"))
+    now = pc("/api/v1/target/core-packages"); return note(kind, "package", now.get("selections") == was["packages"]["selections"] and {p["package_id"] for p in now["packages"]} == had, json.dumps(r)[:500])
+
+
+def own_libraries(was, kind="undo"):
+    """The library folders as they were."""
+    r = own("library/settings", {"libraries": [{k: x[k] for k in ("id", "system", "root")} for x in was["libraries"]], "expected_libraries_revision": own("library/settings")["libraries_revision"]}, "PATCH")
+    now = own("library/settings").get("libraries"); return note(kind, "libraries", now == was["libraries"], json.dumps([r.get("error"), r.get("body"), now])[:500])
+
+
+def own_tidy():
+    """Takes away what an earlier run left behind because its kit hung. Our folders among the library's say that there was one, and then our entries, package, selection and catalog entry are its too."""
+    now = own("library/settings")["libraries"]; clean = [x for x in now if "/gb2-test-games/" not in x["root"]]
+    if clean == now: return
+    packages = pc("/api/v1/target/core-packages"); (OUT / "kit-left-behind.json").write_text(json.dumps({"libraries": now, "packages": packages, "entries": own("library/core-entries")}, indent=1)); info = own_info(); record = kit(f"cat {info} 2>/dev/null || true", binary=True)
+    was = {"libraries": clean, "packages": {"packages": [p for p in packages["packages"] if p["package_id"] != PKG.stem], "selections": [s for s in packages["selections"] if s["core_id"] != ME]}}
+    if any(s["core_id"] == ME and s["package_id"] != PKG.stem for s in packages["selections"]) or record not in (b"", json.dumps(RECORD).encode()): raise RuntimeError("what is on the kit is not only ours: see kit-left-behind.json")
+    ok = own_forget({slug: g["id"] for slug, (_, title, _) in KCARTS.items() for g in own("games?limit=10&availability=all&q=" + urllib.parse.quote(title)).get("games", []) if g["title"] == title}, "tidy")
+    ok = own_libraries(was, "tidy") and ok; kit(f"rm -rf {KGAMES}"); ok = own_package(was, "tidy") and ok; own_no_info(info)
+    if not ok: raise RuntimeError("the earlier run's things are not all gone")
+
+
 def own_setup(undo, was):
     """The core, its catalog entry, the two folders and the hands. Each step first says how it is undone. Returns the hands and the two games' IDs."""
-    pid = PKG.stem; had = {p["package_id"] for p in was["packages"]["packages"]}; sel = {s["core_id"]: s["package_id"] for s in was["packages"]["selections"]}.get(ME)
-
-    def package():
-        r = [pc(f"/api/v1/target/core-selections/{ME}", {"package_id": sel}, "PUT") if sel else pc(f"/api/v1/target/core-selections/{ME}", {"expected_package_id": pid}, "DELETE")]
-        if pid not in had: r.append(pc(f"/api/v1/target/core-packages/{pid}", None, "DELETE"))
-        now = pc("/api/v1/target/core-packages"); note("undo", "package", now.get("selections") == was["packages"]["selections"] and {p["package_id"] for p in now["packages"]} == had, json.dumps(r)[:500])
-    conf = kit("p=$(pidof fogcast-tenfoot); tr '\\0' '\\n' < /proc/${p%% *}/environ | sed -n 's/^XDG_CONFIG_HOME=//p'").strip() or "/media/fat/fogcast/state"
-    info = f"{conf}/FogCast/core-info/{ME}.json"; old = kit(f"cat {info} 2>/dev/null || true", binary=True)
-    undo.append(("catalog entry", lambda: kit(f"cat > {info}", data=old) if old else kit(f"rm -f {info}; rmdir $(dirname {info}) 2>/dev/null || true")))
+    pid = PKG.stem; info = own_info(); old = kit(f"cat {info} 2>/dev/null || true", binary=True)
+    undo.append(("catalog entry", lambda: kit(f"cat > {info}", data=old) if old else own_no_info(info)))
     # First the entry, then the core: the launcher remembers a core that had none.
     kit(f"mkdir -p $(dirname {info}) && cat > {info}", data=json.dumps(RECORD).encode())
-    undo.append(("package", package)); r = pc(f"/api/v1/target/core-selections/{ME}", {"package_id": pid}, "PUT"); note("kit", "core installed and selected", r.get("package_id") == pid, json.dumps(r)[:500])
+    undo.append(("package", lambda: own_package(was))); r = pc(f"/api/v1/target/core-selections/{ME}", {"package_id": pid}, "PUT"); note("kit", "core installed and selected", r.get("package_id") == pid, json.dumps(r)[:500])
     cores = [c for c in own("kit/local-cores").get("cores", []) if c["core_id"] == ME]; note("kit", "core in the kit host's own list", len(cores) == 1 and cores[0].get("cartridge") is True, json.dumps(cores))
-
-    def libraries():
-        r = own("library/settings", {"libraries": [{k: x[k] for k in ("id", "system", "root")} for x in was["libraries"]], "expected_libraries_revision": own("library/settings")["libraries_revision"]}, "PATCH")
-        now = own("library/settings").get("libraries"); note("undo", "libraries", now == was["libraries"], json.dumps([r.get("error"), r.get("body"), now])[:500])
     import mkcart
     undo.append(("games", lambda: kit(f"rm -rf {KGAMES}")))
     for system, title, _ in KCARTS.values():
         rom = mkcart.make(1, 8, 16, 4, "FES GBC TEST") if system == "gbc" else mkcart.make(0, 8, 4, 3, "FES GB TEST")
         kit(f"mkdir -p {KGAMES}/{system} && cat > '{KGAMES}/{system}/{title}.{system}'", data=rom[0])
-    undo.append(("libraries", libraries))
+    undo.append(("libraries", lambda: own_libraries(was)))
     for system, _, _ in KCARTS.values():
         r = own("library/settings", {"add_library": {"system": system, "root": f"{KGAMES}/{system}"}}, "PATCH")
         if "error" in r: raise RuntimeError(f"folder for {system}: {r}")
@@ -337,14 +362,16 @@ def own_setup(undo, was):
     return hands, games
 
 
-def own_forget(games):
+def own_forget(games, kind="undo"):
     """Removes the entries the launcher made for the two cartridges. The host keeps such an entry to itself and takes it away only once it is an ordinary one, which giving its file a name makes it. The call that finds one makes it if it was never there."""
+    good = []
     for slug, gid in games.items():
         e = own("library/local-core-entry", {"package_id": PKG.stem, "game_id": gid}); ids.add(e.get("game_id") or gid)
-        if not e.get("media"): note("undo", "entry " + slug, False, json.dumps(e)[:500]); continue
+        if not e.get("media"): good.append(note(kind, "entry " + slug, False, json.dumps(e)[:500])); continue
         m = e["media"][0]; at = "library/core-entries/" + e["game_id"]
         named = own(at + "/media-name", {"unit": 0, "expected_package_id": PKG.stem, "media_id": m["media_id"], "media_name": m["name"]}, "PUT"); gone = own(at, None, "DELETE"); left = [x["game_id"] for x in own("library/core-entries").get("entries", [])]
-        note("undo", "entry " + slug, gone.get("game_id") == e["game_id"] and e["game_id"] not in left, json.dumps({"entry": e["game_id"], "named": named.get("error", "ok"), "removed": gone})[:500])
+        good.append(note(kind, "entry " + slug, gone.get("game_id") == e["game_id"] and e["game_id"] not in left, json.dumps({"entry": e["game_id"], "named": named.get("error", "ok"), "removed": gone})[:500]))
+    return all(good)
 
 
 def own_faults(at):
@@ -449,7 +476,7 @@ def own_screen(undo):
 
 def gb2(test=own_screen):
     undo = []
-    try: test(undo)
+    try: own_tidy(); test(undo)
     finally:
         # The session first (it was noted first, so it is put at the end of the list here), then the rest from the last step back.
         for label, step in undo[:1] + undo[:0:-1]:

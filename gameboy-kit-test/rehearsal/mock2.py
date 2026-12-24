@@ -55,7 +55,9 @@ class Host:
             if "/frame" in u: return io.BytesIO(screen(re.search("source=(\\w+)", u)[1]))
             if m == "GET" and u.endswith("/target/core-packages"): return io.BytesIO(json.dumps(kitpk).encode())
             b = json.loads(r.data) if getattr(r, "data", None) else None; print("   pc", m, u, b)
-            if m == "PUT": kitpk["packages"].append({"package_id": b["package_id"], "descriptor": {}}); kitpk["selections"].append({"core_id": ME, "package_id": b["package_id"]}); return io.BytesIO(json.dumps({"core_id": ME, "package_id": b["package_id"]}).encode())
+            if m == "PUT":
+                for key, x in (("packages", {"package_id": b["package_id"], "descriptor": {}}), ("selections", {"core_id": ME, "package_id": b["package_id"]})): kitpk[key] += [x] * (x not in kitpk[key])
+                return io.BytesIO(json.dumps({"core_id": ME, "package_id": b["package_id"]}).encode())
             if m == "DELETE" and "core-selections" in u: kitpk["selections"] = [s for s in kitpk["selections"] if s["core_id"] != ME]; return io.BytesIO(b'{"core_id":"mister.gameboy"}')
             if m == "DELETE": kitpk["packages"] = [p for p in kitpk["packages"] if p["package_id"] not in u]; return io.BytesIO(b"")
             raise SystemExit("what is " + u)
@@ -101,6 +103,8 @@ def event(*a): raise SystemExit("event from the kit's own screen")
 exec(compile(pathlib.Path("/home/user/fes-distribution/gameboy-kit-test/gb_tests.py").read_text(), "gb_tests.py", "exec"), globals())
 if os.environ.get("BREAK"):  # an error in the middle: everything must still be undone
     def own_pads(*a): raise KeyboardInterrupt("stopped by the watchdog")
+if os.environ.get("LEFT"):  # an earlier run whose kit hung during its first game: nothing of it is undone
+    hands, games = own_setup([], own_before([])); own_play(hands, "lost", "grey", games["grey"]); hands.close(); d = st(); d.update(game=None, count=None, wall=False, core=False); S.write_text(json.dumps(d)); rows.clear(); print("the kit is back, with what that run left")
 try: globals()[DIR]()
 except BaseException as e: print("ended by", type(e).__name__, e)
 print("failures", [r for r in rows if r[2] is not None and not r[2]]); print("left in the folders", subprocess.run("find /tmp/gb2 -newer /tmp/gb2/bin/fes-kit-software | sort", shell=True, capture_output=True, text=True).stdout); print("packages", kitpk)
