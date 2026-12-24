@@ -1,7 +1,7 @@
 /* peek.c: what the MiSTer core that runs on a DE25 says on its serial line, and the state of the shell around it.
  *
- * The kit's runtime should log these lines, but up to fes main 8beacd37 its ProductionHardware does not pass ServiceConsole on, so
- * the shell's list of 256 characters stays as it is. This program empties it: a line with the shell's registers, then the characters.
+ * The kit's runtime logs these lines only from fes cdf8ef4c (PR 1065) on: before that the shell's list of 256 characters stays as
+ * it is. This program empties it: a line with the shell's registers, then the characters.
  * It may only run while a fes.mister-shell core is on the FPGA: a read from a bridge that is switched off can hang the kit. So it
  * asks the FPGA's driver first, and again after each pause, but whoever calls it should know that no new core is due just then.
  * The serial and the sound register are the only ones that change when they are read, and the sound stays alone.

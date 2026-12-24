@@ -161,8 +161,8 @@ starts them in turns, each start with two pictures and its speed. It brings the 
 and takes both out again with the game's save. A start runs, stays silent, fails in another way (or gets no answer), stands still
 (the core runs but shows no cartridge) or is odd, `starts.csv` has them all, and with `--must a` every start of `a` has to run.
 After two failed starts the rest of that round is left out. `feed/pll_words.py` puts what a reporting core says about its clocks
-into words. The core says it on its serial line, which the kit's runtime does not log (its ProductionHardware does not pass
-ServiceConsole on), so `--peek` brings `feed/peek.c` to the kit: it reads the line from the shell, with the shell's registers.
+into words. The core says it on its serial line, which the kit's runtime logs only from fes cdf8ef4c (PR 1065) on, so `--peek`
+brings `feed/peek.c` to the kit: it reads the line from the shell, with the shell's registers.
 Build it with `aarch64-linux-gnu-gcc -O2 -Wall -Wextra -static -s -o peek feed/peek.c` (Powerboat has `aarch64-linux-gnu-gcc-14`).
 In a round called `old/off` the USB device of `--unplug 1-1.1=16c0:0f39` is cut off: the kernel switches the hub's port for it off
 and on again, which is how we ask whether J8G's light gun has to do with silent cores.

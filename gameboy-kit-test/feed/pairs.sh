@@ -7,11 +7,12 @@
 # With "look" each start also gives two pictures of the core's own screen, 9 and 12 s after it (the test cartridge first draws after
 # 5 to 8 s), in look/START-PICTURE.png with the host's headers beside them, and a line for each: the start, the picture, and the
 # uptimes before and after it was taken. look/START.words has what peek found in the shell and on the core's serial line, several
-# times in a start, and for a silent one the word that the runtime got in the end.
+# times in a start, and for a silent one the word that the runtime got in the end. From fes cdf8ef4c (PR 1065) on the runtime
+# reads that line itself, so then peek finds nothing and the lines come from the runtime's events.
 # With "look" a start can also be "failed": the FPGA took the core, but the start ended in another error than silence, or got no
 # answer. Then the kit is brought back with Stop, and the loop goes on, but after the second such start it ends: "left" says how
 # many starts are left out. For such a start and for a silent one look/START.log has the end of the log of the kit's software.
-H=http://127.0.0.1:8787/api/v1 L=/sys/module/fes_feed/parameters/last D=/tmp/feed LOG=/run/fogcast/software/supervisor.log
+H=http://127.0.0.1:8787/api/v1 L=/sys/module/fes_feed/parameters/last D=/tmp/feed LOG=/run/fogcast/software/supervisor.log EVENTS=/run/mister-runtime.events.json
 post() { curl -sS -m 90 -o $D/answer -w '%{http_code} %{time_total}' -H 'Content-Type: application/json' -d "$2" $H/$1 2>$D/error; }
 last() { [ -r $L ] && cat $L; }
 line() { read up idle < /proc/uptime; echo "$up $*" | tr '\n' ' '; echo; }
@@ -31,6 +32,11 @@ recovered() {
 }
 silences() { cat $LOG.1 $LOG 2>/dev/null | grep -c -e 'the core has not' -e 'the MiSTer core signature'; }
 gave() { cat $LOG.1 $LOG 2>/dev/null | grep -o 'GPI 0x[0-9a-f]\{8\}'; }
+said() { [ ! -r $EVENTS ] || tr '}' '\n' < $EVENTS | grep -o 'P=[0-9a-f]\{8\}'; }
+events() {
+  [ "$(said | wc -l)" -ge $spoke ] || spoke=0  # the runtime started again and has a new list
+  said | tail -n +$((spoke + 1)) >> $D/look/$i.words
+}
 # Only while our core is on the FPGA and no other is due: peek must not read while one is loaded.
 peek() { [ ! -x $D/peek ] || { read up idle < /proc/uptime; echo "at $up"; $D/peek; } >> $D/look/$i.words 2>&1; }
 # As long as a start has no answer: 2 to 3 s after our core's load, and 3 s later. The kit's software gives a silent core 10 s.
@@ -44,6 +50,7 @@ early() {
 }
 # What there is for a start that did not go well: the runtime's words, and the end of the log.
 ended() {
+  events
   gave | tail -n +$((given + 1)) >> $D/look/$i.words
   tail -n 400 $LOG > $D/look/$i.log
 }
@@ -57,6 +64,7 @@ look() {
     peek
     [ $n = 2 ] || sleep 3
   done
+  events
 }
 # Writes down every load that is over, because a silent start has several and only the last one can be asked for.
 watch() {
@@ -73,7 +81,7 @@ watch & trap "kill $!" EXIT
 trap 'exit 6' TERM
 i=0 failed=0
 while [ $i -lt $1 ]; do
-  i=$((i + 1)) quiet=$(silences) noted=$(wc -l < $D/loads.txt) given=$(gave | wc -l)
+  i=$((i + 1)) quiet=$(silences) noted=$(wc -l < $D/loads.txt) given=$(gave | wc -l) spoke=$(said | wc -l)
   touch $D/waiting; early & early=$!
   code=$(post session/launch "{\"game_id\":\"$2\"}"); took="${code#* } s" code=${code%% *}
   rm $D/waiting; wait $early

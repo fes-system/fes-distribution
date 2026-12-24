@@ -27,8 +27,9 @@ A start ends in one of these ways:
     stands still  it came up, but both pictures are the same and not the cartridge's, like the Game Boy's own logo for ever
     odd           anything else; the log has the details
 
-words.txt has what a package that reports its clocks (pll_words.py) said in each start. The kit's runtime does not log that, so
---peek FILE brings a small program (peek.c) that reads it from the shell while the core runs, with the shell's own registers.
+words.txt has what a package that reports its clocks (pll_words.py) said in each start. The kit's runtime logs that only from fes
+cdf8ef4c (PR 1065) on, so --peek FILE brings a small program (peek.c) that reads it from the shell while the core runs, with the
+shell's own registers.
 With --must the job passes only if every start of that package runs.
 """
 import csv

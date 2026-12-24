@@ -1,7 +1,7 @@
 """fakekit.py: a pretend J8G for feed_proof.py: the kit's own host and agent on port 28787, and fes_feed's files under /tmp/fk/root.
 HANG=n: the n-th load in pieces that comes late hangs (0: none). REVIVE=0: only the power switch helps. GONE=1: the kit is off the network after the hang. REFUSE=n: the host refuses the start after n loads.
 FAILED=n,m: these starts end in an error of another kind, and Stop only works at the third try. MUTE=n: the same for the n-th start, which gets no answer at all. NOGAME=1: the game is not there. SILENT=5,9: at these starts the FPGA takes the core, but the core stays silent, and the Menu is loaded again.
-For clock_proof.py: SLOW=n: the n-th start runs at half speed. STILL=n: it never gets past a picture that isn't the cartridge's. Every package but "old" reports its clocks, three words a second, and PEEK=0 leaves that out. What its host keeps is in fakestore.py.
+For clock_proof.py: SLOW=n: the n-th start runs at half speed. STILL=n: it never gets past a picture that isn't the cartridge's. Every package but "old" reports its clocks, three words a second; PEEK=0 leaves the reader out, and with LOGS=1 the kit's runtime takes the words itself. What its host keeps is in fakestore.py.
 GUN=stays: switching its USB port off does nothing. GUN=late: it comes back only when the port is switched on for the second time. GUN=lost: it never comes back. GUN=other: another device is in its place.
 For kernel_proof.py (JOB=kernel) it starts through fakeboot.py. NOTREADY=1: its software does not come up on the new kernel. PIECES=n: the new kernel sends a core in n pieces. SAME=1: the software takes a kernel that its record does not name. ODD=1: the new kernel complains about something, ODD=mild: about something harmless. UPDATE=x: an OS image waits for the next start."""
 import hashlib, http.server, json, os, pathlib, random, shutil, struct, subprocess, sys, threading, time, uuid, zlib
@@ -100,7 +100,8 @@ class H(http.server.BaseHTTPRequestHandler):
         if p.endswith("/launch") and K["loads"] == int(os.environ.get("REFUSE", "-1")): s.out(409, {"error": {"code": "BUSY"}}); return
         if p.endswith("/launch"):
             K["starts"] += 1; K["since"] = uptime(); K["runs"] = STORE.started(json.loads(body)["game_id"]) if STORE else ""; reports = STORE and K["runs"] != os.environ["OLD"]
-            K["said"] = uptime() - 1 if reports else None
+            K["said"] = uptime() - 1 if reports and not os.environ.get("LOGS") else None
+            if reports and os.environ.get("LOGS"): K["events"] = K.get("events", []) + ["P=05667c25", "P=20bf0402", "P=40000105"]; (R / "run/mister-runtime.events.json").write_text(json.dumps({"events": [{"kind": "core.uart", "detail": {"line": x, "overflow": False}} for x in K["events"]]}))
         if p.endswith("/launch") and str(K["starts"]) in os.environ.get("SILENT", "").split(","):
             load(2048000); time.sleep(0.3); load(1294336); time.sleep(0.3); load(1294336)
             with open(R / "run/fogcast/software/supervisor.log", "a") as f: f.write("mister-runtime operation=load_core phase=failure system= core=mister.gameboy error=io_failed message=deadline exceeded: the core has not " + ("acknowledged a word, GPI 0x2acc0025" if reports else "taken the last GPO word, GPO 0x00000000") + "\n")
