@@ -199,8 +199,11 @@ def gb_left():
 
 
 def gb_trace(on):
-    """The kernel's own messages about each step of an FPGA load, on or off."""
-    kit("d=/sys/kernel/debug; [ -e $d/dynamic_debug ] || mount -t debugfs none $d; for f in stratix10-svc.c stratix10-soc.c; do echo \"file $f %sp\" > $d/dynamic_debug/control; done" % ("+" if on else "-"))
+    """The kernel's own messages about each step of an FPGA load, on or off. A kit without debugfs has one in between."""
+    d, mine = "/sys/kernel/debug", "/tmp/gb-debugfs"
+    before = f"[ -e {d}/dynamic_debug ] || {{ mount -t debugfs none {d} && touch {mine}; }}; " if on else ""
+    after = "" if on else f"; if [ -e {mine} ]; then umount {d} && rm {mine}; fi"
+    kit(f"{before}for f in stratix10-svc.c stratix10-soc.c; do echo \"file $f {'+' if on else '-'}p\" > {d}/dynamic_debug/control; done{after}")
 
 
 def gb_session(label, gid, package, play):
