@@ -25,7 +25,6 @@ jobs:
       commit: ${{ steps.pin.outputs.commit }}
       run_url: ${{ steps.run.outputs.run_url }}
       producers_sha: ${{ steps.run.outputs.producers_sha }}
-      pcxt_com: ${{ steps.run.outputs.pcxt_com }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -50,10 +49,8 @@ jobs:
           jobs=$(mktemp)
           gh api --paginate "repos/fes-system/fes/actions/runs/$id/attempts/$attempt/jobs?per_page=100" --jq '.jobs[]' > "$jobs"
           producers=$(jq -rs --arg sha "$COMMIT" '[.[] | select(.name | test("(^|/ )fpga-producer$"))] | if length == 1 and .[0].conclusion == "success" then $sha else "" end' "$jobs")
-          com=$(jq -rs '[.[] | select(.name == "pcxt-com")][0].conclusion // "skipped"' "$jobs")
           echo "run_url=https://github.com/fes-system/fes/actions/runs/$id/attempts/$attempt" >> "$GITHUB_OUTPUT"
           echo "producers_sha=$producers" >> "$GITHUB_OUTPUT"
-          echo "pcxt_com=$com" >> "$GITHUB_OUTPUT"
   native-plan:
     # Pinned native family repositories run their own full simulations on
     # their assembled trees. A plan failure leaves the families out of the
@@ -157,7 +154,6 @@ jobs:
           SHA: ${{ needs.fes-nightly.outputs.commit }}
           FES_RUN: ${{ needs.fes-nightly.outputs.run_url }}
           PRODUCERS_SHA: ${{ needs.fes-nightly.outputs.producers_sha }}
-          PCXT_COM: ${{ needs.fes-nightly.outputs.pcxt_com }}
           GH_TOKEN: ${{ github.token }}
           REBUILD: ${{ inputs.rebuild }}
           NATIVE_MATRIX: ${{ needs.native-plan.result == 'success' && needs.native-plan.outputs.matrix || '[]' }}
@@ -179,10 +175,10 @@ jobs:
           # Each cell needs only its own simulation families; one failing
           # family holds back the cells that compile it, not every core.
           python3 -m scripts.nightly_simulations --output "$families" --native-matrix "$native" --fes-run "$FES_RUN"
-          jq -n --arg main "$SHA" --arg producers "$PRODUCERS_SHA" --arg com "$PCXT_COM" \
+          jq -n --arg main "$SHA" --arg producers "$PRODUCERS_SHA" \
             --slurpfile families "$families" --arg fes_run "$FES_RUN" --arg distribution "$GITHUB_SHA" \
             --arg url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT" \
-            '{main:$main,producers_sha:$producers,families:$families[0],pcxt_com:$com,run_url:$url,fes_run_url:$fes_run,distribution:$distribution}' > "$receipt"
+            '{main:$main,producers_sha:$producers,families:$families[0],run_url:$url,fes_run_url:$fes_run,distribution:$distribution}' > "$receipt"
           rebuild=()
           for cell in $REBUILD; do
             [[ "$cell" =~ ^de(10|25)-nano/(fes|mister)\.[a-z0-9-]+$ ]] || { echo "invalid rebuild cell: $cell" >&2; exit 1; }
