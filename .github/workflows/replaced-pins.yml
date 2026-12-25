@@ -1,0 +1,50 @@
+# A push to a port's fork opens a pin PR here (fes's port-pin.yml). When a newer
+# one opens, this closes the bot's older ones for the same fork (Deano, 25
+# December 2026). fes's scripts/replaced_pins.py, at the pinned fes commit, says
+# which ones stay open.
+name: Replaced pins
+
+on:
+  pull_request:
+    types: [opened]
+    branches: [main]
+    paths: [config/cores.toml]
+
+permissions: {}
+
+jobs:
+  close:
+    if: startsWith(github.head_ref, 'port-pin/') && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # The fes pin comes from main, not from the PR.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: distribution
+          sparse-checkout: config
+          persist-credentials: false
+      - id: pin
+        working-directory: distribution
+        run: |
+          set -euo pipefail
+          commit=$(python3 -c 'import tomllib; d = tomllib.load(open("config/fes.toml", "rb")); assert set(d) == {"version", "repo", "commit"} and d["version"] == 1 and d["repo"] == "https://github.com/fes-system/fes"; print(d["commit"])')
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: fes-system/fes
+          ref: ${{ steps.pin.outputs.commit }}
+          path: fes
+          sparse-checkout: scripts
+          persist-credentials: false
+      - name: Close the pin PRs that this one replaces
+        working-directory: fes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 scripts/replaced_pins.py --repo "$GITHUB_REPOSITORY" --number "$NUMBER"
