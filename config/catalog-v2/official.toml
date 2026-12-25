@@ -1408,3 +1408,451 @@ archive = "fcore/de25_nano/fes.pcp5.fcore"
   model = "Pentium"
   media = "Hard disk .img"
   hint = "Choose a machine setup and hard disk image"
+
+[[cores]]
+core_id = "fes.amiga"
+label = "Amiga 500"
+system = "amiga"
+family_id = "fes.amiga"
+core_class = "computer"
+standing = "experimental"
+release_scope = "held-back"
+license = "GPL-3.0-or-later"
+archive = "fcore/de25_nano/fes.amiga.fcore"
+
+  [cores.compatibility]
+  platform = "de25_nano"
+
+  [cores.media_profile]
+  extensions = [".adf"]
+  requires_media = false
+  supports_saves = false
+  firmware_file = "a 256 KiB Kickstart 1.2 or 1.3 ROM"
+
+  [cores.presentation]
+  maker = "Commodore"
+  year = "1987"
+  family_label = "Amiga"
+  order = 250
+  mark = "A500"
+  model = "A500"
+  media = "Disk .adf"
+  hint = "DF0:  ·  880K .adf disk"
+  drive = "DF0:"
+  room = "example.core"
+
+  [[cores.presentation.facts]]
+  label = "Memory"
+  value = "512K chip and 512K slow"
+
+  [[cores.presentation.facts]]
+  label = "Processor"
+  value = "68000"
+
+  [[cores.presentation.facts]]
+  label = "Chips"
+  value = "OCS: Agnus, Denise and Paula"
+
+  [[cores.presentation.facts]]
+  label = "Joysticks"
+  value = "Pad 1 is port 2, pad 2 is port 1"
+
+  [[cores.presentation.facts]]
+  label = "Drives"
+  value = "DF0: and DF1:. DF1: is there only with a disk at start"
+
+  [[cores.presentation.facts]]
+  label = "Hard disk"
+  value = "Optional .img, with 8M of fast memory"
+
+[[cores]]
+core_id = "fes.amiga-ntsc"
+label = "Amiga 500 (NTSC)"
+system = "amiga"
+family_id = "fes.amiga"
+core_class = "computer"
+standing = "experimental"
+release_scope = "held-back"
+license = "GPL-3.0-or-later"
+archive = "fcore/de25_nano/fes.amiga-ntsc.fcore"
+
+  [cores.compatibility]
+  platform = "de25_nano"
+
+  [cores.media_profile]
+  extensions = [".adf"]
+  requires_media = false
+  supports_saves = false
+  firmware_file = "a 256 KiB Kickstart 1.2 or 1.3 ROM"
+
+  [cores.presentation]
+  maker = "Commodore"
+  year = "1987"
+  family_label = "Amiga"
+  order = 251
+  mark = "A500"
+  model = "A500 NTSC"
+  media = "Disk .adf"
+  hint = "DF0:  ·  880K .adf disk"
+  drive = "DF0:"
+  room = "example.core"
+
+  [[cores.presentation.facts]]
+  label = "Memory"
+  value = "512K chip and 512K slow"
+
+  [[cores.presentation.facts]]
+  label = "Processor"
+  value = "68000"
+
+  [[cores.presentation.facts]]
+  label = "Chips"
+  value = "OCS: Agnus, Denise and Paula"
+
+  [[cores.presentation.facts]]
+  label = "Joysticks"
+  value = "Pad 1 is port 2, pad 2 is port 1"
+
+  [[cores.presentation.facts]]
+  label = "Drives"
+  value = "DF0: and DF1:. DF1: is there only with a disk at start"
+
+  [[cores.presentation.facts]]
+  label = "Hard disk"
+  value = "Optional .img, with 8M of fast memory"
+
+[[cores]]
+core_id = "fes.amiga-500plus"
+label = "Amiga 500 Plus"
+system = "amiga"
+family_id = "fes.amiga"
+core_class = "computer"
+standing = "experimental"
+release_scope = "held-back"
+license = "GPL-3.0-or-later"
+archive = "fcore/de25_nano/fes.amiga-500plus.fcore"
+
+  [cores.compatibility]
+  platform = "de25_nano"
+
+  [cores.media_profile]
+  extensions = [".adf"]
+  requires_media = false
+  supports_saves = false
+  firmware_file = "a 512 KiB Kickstart 2.04 or 3.1 ROM"
+
+  [cores.presentation]
+  maker = "Commodore"
+  year = "1991"
+  family_label = "Amiga"
+  order = 252
+  mark = "A500+"
+  model = "A500+"
+  media = "Disk .adf"
+  hint = "DF0:  ·  880K .adf disk"
+  drive = "DF0:"
+  room = "example.core"
+
+  [[cores.presentation.facts]]
+  label = "Memory"
+  value = "1M chip"
+
+  [[cores.presentation.facts]]
+  label = "Processor"
+  value = "68000"
+
+  [[cores.presentation.facts]]
+  label = "Chips"
+  value = "ECS: Super Agnus, Super Denise and Paula"
+
+  [[cores.presentation.facts]]
+  label = "Joysticks"
+  value = "Pad 1 is port 2, pad 2 is port 1"
+
+  [[cores.presentation.facts]]
+  label = "Drives"
+  value = "DF0: and DF1:. DF1: is there only with a disk at start"
+
+  [[cores.presentation.facts]]
+  label = "Hard disk"
+  value = "Optional .img, with 8M of fast memory"
+
+[[cores]]
+core_id = "fes.amiga-500plus-ntsc"
+label = "Amiga 500 Plus (NTSC)"
+system = "amiga"
+family_id = "fes.amiga"
+core_class = "computer"
+standing = "experimental"
+release_scope = "held-back"
+license = "GPL-3.0-or-later"
+archive = "fcore/de25_nano/fes.amiga-500plus-ntsc.fcore"
+
+  [cores.compatibility]
+  platform = "de25_nano"
+
+  [cores.media_profile]
+  extensions = [".adf"]
+  requires_media = false
+  supports_saves = false
+  firmware_file = "a 512 KiB Kickstart 2.04 or 3.1 ROM"
+
+  [cores.presentation]
+  maker = "Commodore"
+  year = "1991"
+  family_label = "Amiga"
+  order = 253
+  mark = "A500+"
+  model = "A500+ NTSC"
+  media = "Disk .adf"
+  hint = "DF0:  ·  880K .adf disk"
+  drive = "DF0:"
+  room = "example.core"
+
+  [[cores.presentation.facts]]
+  label = "Memory"
+  value = "1M chip"
+
+  [[cores.presentation.facts]]
+  label = "Processor"
+  value = "68000"
+
+  [[cores.presentation.facts]]
+  label = "Chips"
+  value = "ECS: Super Agnus, Super Denise and Paula"
+
+  [[cores.presentation.facts]]
+  label = "Joysticks"
+  value = "Pad 1 is port 2, pad 2 is port 1"
+
+  [[cores.presentation.facts]]
+  label = "Drives"
+  value = "DF0: and DF1:. DF1: is there only with a disk at start"
+
+  [[cores.presentation.facts]]
+  label = "Hard disk"
+  value = "Optional .img, with 8M of fast memory"
+
+[[cores]]
+core_id = "fes.amiga-600"
+label = "Amiga 600"
+system = "amiga"
+family_id = "fes.amiga"
+core_class = "computer"
+standing = "experimental"
+release_scope = "held-back"
+license = "GPL-3.0-or-later"
+archive = "fcore/de25_nano/fes.amiga-600.fcore"
+
+  [cores.compatibility]
+  platform = "de25_nano"
+
+  [cores.media_profile]
+  extensions = [".adf"]
+  requires_media = false
+  supports_saves = false
+  firmware_file = "a 512 KiB Kickstart 2.05 or 3.1 ROM"
+
+  [cores.presentation]
+  maker = "Commodore"
+  year = "1992"
+  family_label = "Amiga"
+  order = 254
+  mark = "A600"
+  model = "A600"
+  media = "Disk .adf"
+  hint = "DF0:  ·  880K .adf disk"
+  drive = "DF0:"
+  room = "example.core"
+
+  [[cores.presentation.facts]]
+  label = "Memory"
+  value = "1M chip"
+
+  [[cores.presentation.facts]]
+  label = "Processor"
+  value = "68000"
+
+  [[cores.presentation.facts]]
+  label = "Chips"
+  value = "ECS: Super Agnus, Super Denise and Paula"
+
+  [[cores.presentation.facts]]
+  label = "Joysticks"
+  value = "Pad 1 is port 2, pad 2 is port 1"
+
+  [[cores.presentation.facts]]
+  label = "Drives"
+  value = "DF0: and DF1:. DF1: is there only with a disk at start"
+
+  [[cores.presentation.facts]]
+  label = "Hard disk"
+  value = "Optional .img, with 8M of fast memory"
+
+[[cores]]
+core_id = "fes.amiga-600-ntsc"
+label = "Amiga 600 (NTSC)"
+system = "amiga"
+family_id = "fes.amiga"
+core_class = "computer"
+standing = "experimental"
+release_scope = "held-back"
+license = "GPL-3.0-or-later"
+archive = "fcore/de25_nano/fes.amiga-600-ntsc.fcore"
+
+  [cores.compatibility]
+  platform = "de25_nano"
+
+  [cores.media_profile]
+  extensions = [".adf"]
+  requires_media = false
+  supports_saves = false
+  firmware_file = "a 512 KiB Kickstart 2.05 or 3.1 ROM"
+
+  [cores.presentation]
+  maker = "Commodore"
+  year = "1992"
+  family_label = "Amiga"
+  order = 255
+  mark = "A600"
+  model = "A600 NTSC"
+  media = "Disk .adf"
+  hint = "DF0:  ·  880K .adf disk"
+  drive = "DF0:"
+  room = "example.core"
+
+  [[cores.presentation.facts]]
+  label = "Memory"
+  value = "1M chip"
+
+  [[cores.presentation.facts]]
+  label = "Processor"
+  value = "68000"
+
+  [[cores.presentation.facts]]
+  label = "Chips"
+  value = "ECS: Super Agnus, Super Denise and Paula"
+
+  [[cores.presentation.facts]]
+  label = "Joysticks"
+  value = "Pad 1 is port 2, pad 2 is port 1"
+
+  [[cores.presentation.facts]]
+  label = "Drives"
+  value = "DF0: and DF1:. DF1: is there only with a disk at start"
+
+  [[cores.presentation.facts]]
+  label = "Hard disk"
+  value = "Optional .img, with 8M of fast memory"
+
+[[cores]]
+core_id = "fes.amiga-1200"
+label = "Amiga 1200"
+system = "amiga"
+family_id = "fes.amiga"
+core_class = "computer"
+standing = "experimental"
+release_scope = "held-back"
+license = "GPL-3.0-or-later"
+archive = "fcore/de25_nano/fes.amiga-1200.fcore"
+
+  [cores.compatibility]
+  platform = "de25_nano"
+
+  [cores.media_profile]
+  extensions = [".adf"]
+  requires_media = false
+  supports_saves = false
+  firmware_file = "a 512 KiB Kickstart 3.0 or 3.1 ROM"
+
+  [cores.presentation]
+  maker = "Commodore"
+  year = "1992"
+  family_label = "Amiga"
+  order = 256
+  mark = "A1200"
+  model = "A1200"
+  media = "Disk .adf"
+  hint = "DF0:  ·  880K .adf disk"
+  drive = "DF0:"
+  room = "example.core"
+
+  [[cores.presentation.facts]]
+  label = "Memory"
+  value = "2M chip, 8M fast"
+
+  [[cores.presentation.facts]]
+  label = "Processor"
+  value = "68EC020"
+
+  [[cores.presentation.facts]]
+  label = "Chips"
+  value = "AGA: Alice, Lisa and Paula"
+
+  [[cores.presentation.facts]]
+  label = "Joysticks"
+  value = "Pad 1 is port 2, pad 2 is port 1"
+
+  [[cores.presentation.facts]]
+  label = "Drives"
+  value = "DF0: and DF1:. DF1: is there only with a disk at start"
+
+  [[cores.presentation.facts]]
+  label = "Hard disk"
+  value = "Optional .img"
+
+[[cores]]
+core_id = "fes.amiga-1200-ntsc"
+label = "Amiga 1200 (NTSC)"
+system = "amiga"
+family_id = "fes.amiga"
+core_class = "computer"
+standing = "experimental"
+release_scope = "held-back"
+license = "GPL-3.0-or-later"
+archive = "fcore/de25_nano/fes.amiga-1200-ntsc.fcore"
+
+  [cores.compatibility]
+  platform = "de25_nano"
+
+  [cores.media_profile]
+  extensions = [".adf"]
+  requires_media = false
+  supports_saves = false
+  firmware_file = "a 512 KiB Kickstart 3.0 or 3.1 ROM"
+
+  [cores.presentation]
+  maker = "Commodore"
+  year = "1992"
+  family_label = "Amiga"
+  order = 257
+  mark = "A1200"
+  model = "A1200 NTSC"
+  media = "Disk .adf"
+  hint = "DF0:  ·  880K .adf disk"
+  drive = "DF0:"
+  room = "example.core"
+
+  [[cores.presentation.facts]]
+  label = "Memory"
+  value = "2M chip, 8M fast"
+
+  [[cores.presentation.facts]]
+  label = "Processor"
+  value = "68EC020"
+
+  [[cores.presentation.facts]]
+  label = "Chips"
+  value = "AGA: Alice, Lisa and Paula"
+
+  [[cores.presentation.facts]]
+  label = "Joysticks"
+  value = "Pad 1 is port 2, pad 2 is port 1"
+
+  [[cores.presentation.facts]]
+  label = "Drives"
+  value = "DF0: and DF1:. DF1: is there only with a disk at start"
+
+  [[cores.presentation.facts]]
+  label = "Hard disk"
+  value = "Optional .img"
