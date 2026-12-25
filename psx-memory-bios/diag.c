@@ -14,7 +14,7 @@ typedef unsigned int u32; typedef unsigned short u16; typedef unsigned char u8;
 #define ROMTOP 0x80000
 #endif
 #include "font.h"
-extern u32 rnd_code(void);
+extern u32 rnd_code(void); extern u32 line_code(void); extern u32 line_want;
 extern u32 __ram_load[], __ram_start[], __ram_end[];
 #define RAMCODE __attribute__((section(".ramtext"),noinline))
 static inline u32 rnd(u32 s){ s^=s<<13; s^=s>>17; s^=s<<5; return s; }
@@ -60,13 +60,13 @@ RAMCODE static void check(res*r,u32 base,u32 n,u32 seed){ volatile u32*p=(u32*)b
 RAMCODE static u32 fib(u32 n){ return n<2?n:fib(n-1)+fib(n-2); }
 
 #define CLR(x) do{ (x).n=0; (x).adr=0; (x).got=0; (x).want=0; }while(0)
-#define LINE(k) (32+(k)*16)
+#define LINE(k) (28+(k)*16)
 void main(void){
  POST(1); GP1=0; GP1=0x03000000; GP1=0x08000001|(PAL<<3); GP1=0x05000000; GP1=0x06C60260; GP1=PAL?0x07046C2Bu:0x07040010u;
  GP0=0xE1000400; GP0=0xE2000000; GP0=0xE3000000; GP0=0xE4000000|(511<<10)|1023; GP0=0xE5000000; GP0=0xE6000000;
  // a blue screen: the CPU runs from the ROM
  GP0=0x02600000; GP0=0; GP0=(256u<<16)|320;
- POST(2); str(16,8,"FES PSX MEMORY TEST 1",WHITE); str(200,8,PAL?"PAL":"NTSC",WHITE);
+ POST(2); str(16,8,"FES PSX MEMORY TEST 2",WHITE); str(200,8,PAL?"PAL":"NTSC",WHITE);
  res z,*r=&z; u32 total=0;
  for(u32 pass=0;;pass++){
   hex(240,8,pass,WHITE); u32 k=0;
@@ -78,7 +78,8 @@ void main(void){
   POST(8); CLR(z); t_bytes(r,0x80030000,65536/SCALE,0x456789A+pass); t_mix(r,0x80040000,0x7FFFF,100000/SCALE,0x56789AB+pass); show(LINE(k),"RAM MIXED",r); total+=z.n; k++;
   POST(9); CLR(z); t_copy(r,0x80080000,0x80090100,16000/SCALE,0x6789ABC+pass); t_otc(r,0x80050000,16000/SCALE); show(LINE(k),"COPY AND OTC",r); total+=z.n; k++;
   POST(10); CLR(z); for(u32 q=0;q<16/SCALE+1;q++) t_gpudma(r,0x80040000+q*0x10000/16*4,0x789ABCD+pass+q); show(LINE(k),"GPU DMA",r); total+=z.n; k++;
-  POST(11); CLR(z); u32 a=rnd_code(); { u32 b; for(u32 q=0;q<100/SCALE+1;q++){ b=rnd_code(); if(b!=a && q) bad(r,q,b,a); a=b; } R32(0x1F802080)=a; } show(LINE(k),"RANDOM CODE",r); hex(216,LINE(k),a,WHITE); total+=z.n; k++;
+  POST(11); CLR(z); u32 a; { fill(0x800C0000,2048,0x9ABCDEFu); fill(0x800C8000,2048,0x9ABCDF0u); a=rnd_code(); for(u32 q=0;q<100/SCALE+1;q++){ fill(0x800C0000,2048,0x9ABCDEFu); fill(0x800C8000,2048,0x9ABCDF0u); u32 b=rnd_code(); if(b!=a) bad(r,q,b,a); } R32(0x1F802080)=a; } show(LINE(k),"RANDOM CODE",r); if(!z.n) hex(216,LINE(k),a,WHITE); total+=z.n; k++;
+  POST(13); CLR(z); for(u32 q=0;q<400/SCALE+1;q++){ u32 b=line_code(); if(b!=line_want) bad(r,q,b,line_want); } show(LINE(k),"JUMP IN LINE",r); total+=z.n; k++;
   POST(12); CLR(z); fill(0x80120000,(0xC0000/4)/SCALE,0x89ABCDFu+pass); { u32 w=0; for(u32 i=0;i<200000/SCALE;i++) w+=R32(0xBFC00000); (void)w; } check(r,0x80120000,(0xC0000/4)/SCALE,0x89ABCDFu+pass); show(LINE(k),"HOLDS",r); total+=z.n; k++;
   str(16,LINE(k),"ALL ERRORS",WHITE); hex(136,LINE(k),total,total?RED:GREEN);
   POST(0xAA);

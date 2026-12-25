@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """make_bios.py pal|ntsc OUT: the 512 KB start program from its .b64 file: the program, zeros up to 128 KB, then a known pattern that the program checks."""
 import base64, hashlib, pathlib, struct, sys
-SUM = {'pal': '42ef355ce296019f9ee400a4980f27337f81d0657770f65ceb02c48fd32b94a1',
-       'ntsc': 'c2cd6bd03ea1472dc3b1510bb5fc6a9b9623d4d32bf4522efc8b5a5a3b7c4d2d'}
+SUM = {'pal': 'f42fcbb0fa395fbe3ba568f8068f1db639f2ed491d10cd4db0b8455937d279b9',
+       'ntsc': '37de043be967a65e719f7624a30cb34a4e0c292973b1ed288dae4b4c4b6e0d64'}
 M = 0xffffffff
 def rnd(s):
     s ^= (s << 13) & M; s ^= s >> 17; s ^= (s << 5) & M

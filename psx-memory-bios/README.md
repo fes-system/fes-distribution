@@ -22,5 +22,6 @@ source (needs mipsel-linux-gnu-gcc).
 | RAM WORDS / RAM MIXED | words, bytes, halfwords, runs of writes, pairs in rows far apart |
 | COPY AND OTC | copy in blocks of four words, the DMA's ordering table |
 | GPU DMA | blocks to the video memory and back |
-| RANDOM CODE | 700 blocks of random code in a random order, the same result every time (8 digits on the right) |
+| RANDOM CODE | 700 blocks of random code in a random order, from the same memory contents each time, so with the same result (8 digits on the right) |
+| JUMP IN LINE | 400 jumps whose delay slot is the first word of a cache line that isn't in the cache yet, and whose target is a later word of the same line. A controller that hands the first word over too early fails here, mostly with a `TRAP` |
 | HOLDS | 768 KB written, a pause, read back |
