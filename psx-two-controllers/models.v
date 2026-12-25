@@ -13,6 +13,7 @@ module altsyncram #(parameter
  localparam BC = (address_reg_b=="CLOCK1");
  localparam BP = (operation_mode=="BIDIR_DUAL_PORT");
  reg [W-1:0] mem[0:(1<<AW)-1] /*verilator public_flat_rw*/;
+ reg [31:0] wcnt[0:(1<<AW)-1]; reg [31:0] cnta=100; always @(posedge cka) cnta<=cnta+1; reg [31:0] mq=99999; reg stale=0;
  integer i; initial for(i=0;i<(1<<AW);i=i+1) mem[i]=0;
  wire cka=clock0, ckb=BC?clock1:clock0;
  wire ea=(clock_enable_input_a=="BYPASS")?1'b1:clocken0, eb=(clock_enable_input_b=="BYPASS")?1'b1:(BC?clocken1:clocken0);
@@ -21,11 +22,13 @@ module altsyncram #(parameter
   for(k=0;k<RA;k=k+1) begin
    qa[k*W +: W] <= mem[(AW)'(address_a)*(AW)'(RA)+(AW)'(k)];
    if(wren_a) for(j=0;j<W;j=j+1) if(width_byteena_a==1 || byteena_a[((k*W+j)/byte_size)%width_byteena_a]) begin mem[(AW)'(address_a)*(AW)'(RA)+(AW)'(k)][j] <= data_a[k*W+j]; qa[k*W+j] <= data_a[k*W+j]; end
+  if(wren_a) wcnt[(AW)'(address_a)*(AW)'(RA)] <= cnta+1;
   end
   end
  always @(posedge ckb) if(eb) begin
   for(k=0;k<RB;k=k+1) begin
    qb[k*W +: W] <= mem[(AW)'(address_b)*(AW)'(RB)+(AW)'(k)];
+   if(k==0) mq <= (wren_a && ea && address_a==address_b) ? 0 : cnta+1-wcnt[(AW)'(address_b)*(AW)'(RB)];
    if(BP && wren_b) for(j=0;j<W;j=j+1) if(width_byteena_b==1 || byteena_b[((k*W+j)/byte_size)%width_byteena_b]) begin mem[(AW)'(address_b)*(AW)'(RB)+(AW)'(k)][j] <= data_b[k*W+j]; qb[k*W+j] <= data_b[k*W+j]; end
   end
   end
