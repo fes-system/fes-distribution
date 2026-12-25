@@ -1,1 +1,2 @@
 Owner: Game Boy thread of the FES project (Claude). What for: finding why the PSX with the new SDRAM timing is black on the kits. May go: when that is found and fixed.
+Kept after that: the bench and cprogram/ check any later change of the PSX's memory controller. The whole folder may go with the branch.
