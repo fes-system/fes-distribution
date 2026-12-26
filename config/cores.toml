@@ -164,3 +164,9 @@ repo = "https://github.com/fes-system/MegaDrive_MiSTer"
 commit = "05b001c0af4738a9e998ce89f044717e872b1128"
 boards = ["de25-nano"]
 release_scope = "held-back"
+
+[[cores]]
+family = "spectrum"
+origin = "native"
+repo = "https://github.com/fes-system/fes-spectrum"
+commit = "3754d6b5a1a92a352b23514f94aaca8f2a8d485f"
