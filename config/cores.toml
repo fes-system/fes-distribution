@@ -170,3 +170,9 @@ family = "amiga"
 origin = "native"
 repo = "https://github.com/fes-system/fes-amiga"
 commit = "e109e06f6cbe9ae208b78a95ec2b42f469b1b142"
+
+[[cores]]
+family = "spectrum"
+origin = "native"
+repo = "https://github.com/fes-system/fes-spectrum"
+commit = "3754d6b5a1a92a352b23514f94aaca8f2a8d485f"
