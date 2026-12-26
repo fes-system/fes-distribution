@@ -164,3 +164,9 @@ repo = "https://github.com/fes-system/MegaDrive_MiSTer"
 commit = "9eaeb1eba473b539bcbfdd627838704286d31568"
 boards = ["de25-nano"]
 release_scope = "v2"
+
+[[cores]]
+family = "amiga"
+origin = "native"
+repo = "https://github.com/fes-system/fes-amiga"
+commit = "e109e06f6cbe9ae208b78a95ec2b42f469b1b142"
