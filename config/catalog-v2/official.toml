@@ -1200,3 +1200,34 @@ archive = "fcore/de25_nano/fes.amiga-1200-ntsc.fcore"
   [[cores.presentation.facts]]
   label = "Hard disk"
   value = "Optional .img"
+
+[[cores]]
+core_id = "fes.model3"
+label = "Sega Model 3"
+system = "model3"
+family_id = "fes.model3"
+description = "Sega Model 3 Step 1.0 arcade hardware (PowerPC 603e, Real3D, SCSP)"
+core_class = "arcade"
+standing = "experimental"
+release_scope = "held-back"
+license = "GPL-3.0-or-later"
+archive = "fcore/de25_nano/fes.model3.fcore"
+
+  [cores.compatibility]
+  platform = "de25_nano"
+
+  [cores.media_profile]
+  extensions = [".zip"]
+  requires_media = true
+  supports_saves = true
+
+  [cores.presentation]
+  maker = "Sega"
+  year = "1996"
+  family_label = "Sega Model 3"
+  order = 260
+  mark = "M3"
+  model = "Step 1.0"
+  media = "MAME ROM .zip"
+  hint = "Step 1.0 arcade ROM set (.zip)"
+  room = "example.core"
