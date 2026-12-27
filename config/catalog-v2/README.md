@@ -32,27 +32,26 @@ and verify the nightly at the FES pin. Both qualified C64 packages must
 expose `fes.media.c64-disk-write` and `fes.media.c64-tape` for these media
 hints. Keep the existing channel intact if any check is missing.
 
-Stage from a fresh distribution checkout and a clean checkout of the
-pushed FES pin. From the distribution root, with `FES` set to the absolute
-path to that FES checkout, run this before `nightly_catalog.py stage`.
+The nightly workflow runs a build check before qualifying the pinned
+cores. When the publisher runs `nightly_catalog.py stage`, it builds the
+two declared objects again from that pin in its private working directory.
+It ignores stale files in the distribution checkout. To test the same
+build without a feed or signing keys, run from the distribution root with
+`FES` set to the absolute path of a clean checkout of the pushed FES pin.
 
 ```sh
 set -eu
-pin=$(python3 -c 'import tomllib; print(tomllib.load(open("config/fes.toml", "rb"))["commit"])')
-test "$(git -C "$FES" rev-parse HEAD)" = "$pin"
-stage="$PWD/config/catalog-v2/staged-firmware"
-python3 "$FES/scripts/bundled_firmware.py" --catalog --commit "$pin" --output "$stage"
-test -s "$stage/fes-open-c64/manifest.json"
-test -s "$stage/field-notes-64/manifest.json"
+export FES_DISTRIBUTION="$PWD"
+python3 "$FES/scripts/nightly_catalog.py" check-firmware
 ```
 
-The publisher resolves `dir` relative to `official.toml`. Only the two
-declared directories enter the catalog. Check the signed index and
+Each `dir = "generated-firmware/<id>"` selects a catalog recipe at the FES
+pin. An incompatible pin stops the build. Check the signed index and
 verified archives for one `fes-open-c64` ROM (36 KiB) and one
 `field-notes-64` disk (174848 bytes), their licence texts and source
 records. Test notebook creation, disk save and reopening after restart.
 Confirm a user's own ROM selection survives installation. Keep the [corresponding sources](https://github.com/fes-system/fes/blob/main/docs/bundled-firmware.md#fes-open-c64)
-available at the pinned revision. Never commit the staging directory.
+available at the pinned revision. Never commit generated images.
 
 ## Core options
 

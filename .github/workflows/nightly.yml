@@ -147,6 +147,16 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           path: qualification
+      - name: Build declared catalog firmware at the pin before qualification
+        working-directory: qualification
+        env:
+          FES_DISTRIBUTION: ${{ github.workspace }}/distribution
+        run: |
+          set -euo pipefail
+          python3 scripts/nightly_catalog.py check-firmware | tee "$RUNNER_TEMP/catalog-firmware.json"
+          jq -e 'any(.[]; .id == "fes-open-c64" and .kind == "firmware" and .size == 36864)
+                 and any(.[]; .id == "field-notes-64" and .kind == "disk" and .size == 174848)' \
+            "$RUNNER_TEMP/catalog-firmware.json"
       - name: Qualify the pinned fes and cores and publish release selections
         working-directory: qualification
         env:
