@@ -9,6 +9,39 @@ It records per core only what a sealed `.fcore` does not carry: `release_scope`,
 programming profile, ABI and interfaces are read from each archive at publish
 time, and a spec value that disagrees with the archive fails the publish.
 
+## Open C64
+
+The two `fes.c64` packages share one `c64-firmware` default. A fresh install
+can start BASIC without a disk. A firmware selection made by the user
+takes precedence. The C64 disk shelf accepts 35-track D64 images and the
+Datassette plays TAP files. Saving a program uses the writable disk.
+
+Before the first listing, confirm every kit following the channel reads
+catalog firmware, record the approval required by
+[ADR 0014](https://github.com/fes-system/fes/blob/main/docs/adr/0014-firmware-from-the-catalog.md)
+and verify the nightly at the FES pin. Both qualified C64 packages must
+expose `fes.media.c64-disk-write` and `fes.media.c64-tape` for these media
+hints. Keep the existing channel intact if any check is missing.
+
+Stage from a fresh distribution checkout and a clean checkout of the
+pushed FES pin. From the distribution root, with `FES` set to the absolute
+path to that FES checkout, run this before `nightly_catalog.py stage`.
+
+```sh
+set -eu
+pin=$(python3 -c 'import tomllib; print(tomllib.load(open("config/fes.toml", "rb"))["commit"])')
+test "$(git -C "$FES" rev-parse HEAD)" = "$pin"
+stage="$PWD/config/catalog-v2/staged-firmware"
+python3 "$FES/scripts/bundled_firmware.py" --catalog --commit "$pin" --output "$stage"
+test -s "$stage/fes-open-c64/manifest.json"
+```
+
+The publisher resolves `dir` relative to `official.toml`. Only the declared
+C64 directory enters the catalog. Check the signed index and verified
+archive for one `fes-open-c64` object, its licence texts and the 36 KiB
+image. Keep the [corresponding sources](https://github.com/fes-system/fes/blob/main/docs/bundled-firmware.md#fes-open-c64)
+available at the pinned revision. Never commit the staging directory.
+
 ## Core options
 
 A native core can supply a `fes/options.json` file in its own source tree.
