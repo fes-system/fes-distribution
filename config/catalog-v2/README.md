@@ -16,6 +16,15 @@ can start BASIC without a disk. A firmware selection made by the user
 takes precedence. The C64 disk shelf accepts 35-track D64 images and the
 Datassette plays TAP files. Saving a program uses the writable disk.
 
+Both packages also offer Field Notes 64, a BASIC notebook. The catalog
+installs it as a starter disk. It leaves the drive empty at boot. In
+**Your disks**, select **New Field Notes 64 notebook** and then **Make
+the notebook**. Start that disk, press Shift+Escape at READY and wait
+for the notebook. Use 1 to edit a line, Return to finish, W then 1 to
+write a page, and R then 1 to reopen it. Each notebook has eight slots.
+A new blank disk is still a separate choice. Updating or removing the
+starter disk leaves personal notebooks alone.
+
 Before the first listing, confirm every kit following the channel reads
 catalog firmware, record the approval required by
 [ADR 0014](https://github.com/fes-system/fes/blob/main/docs/adr/0014-firmware-from-the-catalog.md)
@@ -34,12 +43,15 @@ test "$(git -C "$FES" rev-parse HEAD)" = "$pin"
 stage="$PWD/config/catalog-v2/staged-firmware"
 python3 "$FES/scripts/bundled_firmware.py" --catalog --commit "$pin" --output "$stage"
 test -s "$stage/fes-open-c64/manifest.json"
+test -s "$stage/field-notes-64/manifest.json"
 ```
 
-The publisher resolves `dir` relative to `official.toml`. Only the declared
-C64 directory enters the catalog. Check the signed index and verified
-archive for one `fes-open-c64` object, its licence texts and the 36 KiB
-image. Keep the [corresponding sources](https://github.com/fes-system/fes/blob/main/docs/bundled-firmware.md#fes-open-c64)
+The publisher resolves `dir` relative to `official.toml`. Only the two
+declared directories enter the catalog. Check the signed index and
+verified archives for one `fes-open-c64` ROM (36 KiB) and one
+`field-notes-64` disk (174848 bytes), their licence texts and source
+records. Test notebook creation, disk save and reopening after restart.
+Confirm a user's own ROM selection survives installation. Keep the [corresponding sources](https://github.com/fes-system/fes/blob/main/docs/bundled-firmware.md#fes-open-c64)
 available at the pinned revision. Never commit the staging directory.
 
 ## Core options

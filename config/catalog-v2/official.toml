@@ -14,9 +14,12 @@
 publisher_id = "org.fes.official"
 channel = "stable"
 
-# One default for both fes.c64 packages. Stage from the FES pin as in README.md.
+# Both fes.c64 packages share one ROM and one starter disk. See README.md.
 [[firmware]]
 dir = "staged-firmware/fes-open-c64"
+
+[[firmware]]
+dir = "staged-firmware/field-notes-64"
 
 [[cores]]
 core_id = "fes.pong"
