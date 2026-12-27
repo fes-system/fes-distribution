@@ -184,3 +184,11 @@ family = "spectrum"
 origin = "native"
 repo = "https://github.com/fes-system/fes-spectrum"
 commit = "3754d6b5a1a92a352b23514f94aaca8f2a8d485f"
+
+[[cores]]
+core_id = "mister.fes-pce"
+origin = "mister-port"
+repo = "https://github.com/fes-system/fes-pce"
+commit = "7f6daa081f64ba84b149198273f56bae371322af"
+boards = ["de25-nano"]
+release_scope = "held-back"
