@@ -45,7 +45,7 @@ label = "Sinclair ZX81"
 system = "zx81"
 family_id = "zx81"
 icon = "icons/zx81.png"
-description = "PAL · 8 KiB BASIC · 1 KiB RAM"
+description = "ZX81, ZX80, Timex Sinclair 1000 and 1500"
 core_class = "computer"
 standing = "supported"
 release_scope = "v1"
@@ -56,7 +56,7 @@ archive = "fcore/de10_nano/fes.zx81.fcore"
   extensions = [".p", ".o"]
   requires_media = false
   supports_saves = false
-  firmware_file = "an 8 KiB ZX81 BASIC ROM"
+  firmware_file = "an 8 KiB ZX81 or Timex ROM, a 4 KiB ZX80 ROM, or one 12 KiB file with both in that order"
 
   [cores.presentation]
   maker = "Sinclair"
@@ -64,108 +64,22 @@ archive = "fcore/de10_nano/fes.zx81.fcore"
   family_label = "Sinclair ZX81"
   order = 10
   mark = "ZX81"
-  model = "ZX81"
-  media = "Cassette .p"
+  model = "ZX81, ZX80 and Timex"
+  media = "Cassette .p / .o"
   hint = "Type LOAD \"\", then RUN."
   room = "example.core"
 
   [[cores.presentation.facts]]
+  label = "Models"
+  value = "ZX81, ZX80, TS1000 and TS1500, set for each game"
+
+  [[cores.presentation.facts]]
   label = "Memory"
-  value = "1K, or 16K with the RAM pack"
+  value = "16K, or as sold"
 
   [[cores.presentation.facts]]
   label = "Saves"
   value = "SAVE keeps your program as a new cassette"
-
-[[cores]]
-core_id = "fes.zx80"
-label = "Sinclair ZX80"
-system = "zx81"
-family_id = "zx81"
-icon = "icons/zx81.png"
-description = "PAL · 4 KiB BASIC · 1 KiB RAM"
-core_class = "computer"
-standing = "experimental"
-release_scope = "v1"
-license = "GPL-3.0-or-later"
-archive = "fcore/de10_nano/fes.zx80.fcore"
-
-  [cores.media_profile]
-  extensions = [".p", ".o"]
-  requires_media = false
-  supports_saves = false
-  firmware_file = "a 4 KiB ZX80 BASIC ROM"
-
-  [cores.presentation]
-  maker = "Sinclair"
-  year = "1980"
-  family_label = "Sinclair ZX81"
-  order = 20
-  mark = "ZX80"
-  model = "ZX80"
-  media = "Cassette .p"
-  hint = "Choose a saved program before starting."
-  room = "example.core"
-
-[[cores]]
-core_id = "fes.ts1000"
-label = "Timex Sinclair 1000"
-system = "zx81"
-family_id = "zx81"
-icon = "icons/zx81.png"
-description = "NTSC · 8 KiB BASIC · 2 KiB RAM"
-core_class = "computer"
-standing = "experimental"
-release_scope = "v1"
-license = "GPL-3.0-or-later"
-archive = "fcore/de10_nano/fes.ts1000.fcore"
-
-  [cores.media_profile]
-  extensions = [".p", ".o"]
-  requires_media = false
-  supports_saves = false
-  firmware_file = "an 8 KiB ZX81 or TS1000 ROM"
-
-  [cores.presentation]
-  maker = "Sinclair"
-  year = "1982"
-  family_label = "Sinclair ZX81"
-  order = 30
-  mark = "TS1000"
-  model = "TS1000"
-  media = "Cassette .p"
-  hint = "Type LOAD \"\", then RUN."
-  room = "example.core"
-
-[[cores]]
-core_id = "fes.ts1500"
-label = "Timex Sinclair 1500"
-system = "zx81"
-family_id = "zx81"
-icon = "icons/zx81.png"
-description = "NTSC · 8 KiB BASIC · 16 KiB RAM"
-core_class = "computer"
-standing = "experimental"
-release_scope = "v1"
-license = "GPL-3.0-or-later"
-archive = "fcore/de10_nano/fes.ts1500.fcore"
-
-  [cores.media_profile]
-  extensions = [".p", ".o"]
-  requires_media = false
-  supports_saves = false
-  firmware_file = "an 8 KiB TS1500 ROM"
-
-  [cores.presentation]
-  maker = "Sinclair"
-  year = "1983"
-  family_label = "Sinclair ZX81"
-  order = 40
-  mark = "TS1500"
-  model = "TS1500"
-  media = "Cassette .p"
-  hint = "Type LOAD \"\", then RUN."
-  room = "example.core"
 
 [[cores]]
 core_id = "fes.coleco"
@@ -242,11 +156,15 @@ archive = "fcore/de10_nano/fes.c64.fcore"
   family_label = "Commodore 64"
   order = 100
   mark = "C64"
-  model = "C64 PAL"
+  model = "C64 and C64C"
   media = "Disk .d64"
   hint = "Drive  ·  1541  ·  unit 0"
   drive = "Drive 8"
   room = "example.core"
+
+  [[cores.presentation.facts]]
+  label = "Models"
+  value = "C64 PAL, NTSC, early NTSC or PAL-N, C64C PAL or NTSC, set for each game"
 
   [[cores.presentation.facts]]
   label = "Memory"
@@ -254,237 +172,7 @@ archive = "fcore/de10_nano/fes.c64.fcore"
 
   [[cores.presentation.facts]]
   label = "Sound"
-  value = "SID 6581"
-
-  [[cores.presentation.facts]]
-  label = "Joysticks"
-  value = "Pad 1 is port 2, pad 2 is port 1"
-
-  [[cores.presentation.facts]]
-  label = "Drives"
-  value = "One 1541 disk drive. No tape or cartridge yet"
-
-[[cores]]
-core_id = "fes.c64-ntsc"
-label = "Commodore 64 (NTSC)"
-system = "c64"
-family_id = "fes.c64"
-icon = "icons/c64.png"
-core_class = "computer"
-standing = "experimental"
-release_scope = "held-back"
-license = "GPL-3.0-or-later"
-archive = "fcore/de10_nano/fes.c64-ntsc.fcore"
-
-  [cores.media_profile]
-  extensions = [".d64"]
-  requires_media = false
-  supports_saves = false
-  firmware_file = "one 36 KiB image: BASIC, KERNAL and character ROMs, then the 1541 drive ROM"
-
-  [cores.presentation]
-  maker = "Commodore"
-  year = "1982"
-  family_label = "Commodore 64"
-  order = 120
-  mark = "C64"
-  model = "C64 NTSC"
-  media = "Disk .d64"
-  hint = "Drive  ·  1541  ·  unit 0"
-  drive = "Drive 8"
-  room = "example.core"
-
-  [[cores.presentation.facts]]
-  label = "Memory"
-  value = "64K"
-
-  [[cores.presentation.facts]]
-  label = "Sound"
-  value = "SID 6581"
-
-  [[cores.presentation.facts]]
-  label = "Joysticks"
-  value = "Pad 1 is port 2, pad 2 is port 1"
-
-  [[cores.presentation.facts]]
-  label = "Drives"
-  value = "One 1541 disk drive. No tape or cartridge yet"
-
-[[cores]]
-core_id = "fes.c64-early-ntsc"
-label = "Commodore 64 (early NTSC)"
-system = "c64"
-family_id = "fes.c64"
-icon = "icons/c64.png"
-core_class = "computer"
-standing = "experimental"
-release_scope = "held-back"
-license = "GPL-3.0-or-later"
-archive = "fcore/de10_nano/fes.c64-early-ntsc.fcore"
-
-  [cores.media_profile]
-  extensions = [".d64"]
-  requires_media = false
-  supports_saves = false
-  firmware_file = "one 36 KiB image: BASIC, KERNAL and character ROMs, then the 1541 drive ROM"
-
-  [cores.presentation]
-  maker = "Commodore"
-  year = "1982"
-  family_label = "Commodore 64"
-  order = 110
-  mark = "C64"
-  model = "C64 early NTSC"
-  media = "Disk .d64"
-  hint = "Drive  ·  1541  ·  unit 0"
-  drive = "Drive 8"
-  room = "example.core"
-
-  [[cores.presentation.facts]]
-  label = "Memory"
-  value = "64K"
-
-  [[cores.presentation.facts]]
-  label = "Sound"
-  value = "SID 6581"
-
-  [[cores.presentation.facts]]
-  label = "Joysticks"
-  value = "Pad 1 is port 2, pad 2 is port 1"
-
-  [[cores.presentation.facts]]
-  label = "Drives"
-  value = "One 1541 disk drive. No tape or cartridge yet"
-
-[[cores]]
-core_id = "fes.c64-pal-n"
-label = "Drean Commodore 64 (PAL-N)"
-system = "c64"
-family_id = "fes.c64"
-icon = "icons/c64.png"
-core_class = "computer"
-standing = "experimental"
-release_scope = "held-back"
-license = "GPL-3.0-or-later"
-archive = "fcore/de10_nano/fes.c64-pal-n.fcore"
-
-  [cores.media_profile]
-  extensions = [".d64"]
-  requires_media = false
-  supports_saves = false
-  firmware_file = "one 36 KiB image: BASIC, KERNAL and character ROMs, then the 1541 drive ROM"
-
-  [cores.presentation]
-  maker = "Commodore"
-  year = "1982"
-  family_label = "Commodore 64"
-  order = 130
-  mark = "C64"
-  model = "C64 PAL-N"
-  media = "Disk .d64"
-  hint = "Drive  ·  1541  ·  unit 0"
-  drive = "Drive 8"
-  room = "example.core"
-
-  [[cores.presentation.facts]]
-  label = "Memory"
-  value = "64K"
-
-  [[cores.presentation.facts]]
-  label = "Sound"
-  value = "SID 6581"
-
-  [[cores.presentation.facts]]
-  label = "Joysticks"
-  value = "Pad 1 is port 2, pad 2 is port 1"
-
-  [[cores.presentation.facts]]
-  label = "Drives"
-  value = "One 1541 disk drive. No tape or cartridge yet"
-
-[[cores]]
-core_id = "fes.c64c"
-label = "Commodore 64C (PAL)"
-system = "c64"
-family_id = "fes.c64"
-icon = "icons/c64.png"
-core_class = "computer"
-standing = "experimental"
-release_scope = "held-back"
-license = "GPL-3.0-or-later"
-archive = "fcore/de10_nano/fes.c64c.fcore"
-
-  [cores.media_profile]
-  extensions = [".d64"]
-  requires_media = false
-  supports_saves = false
-  firmware_file = "one 36 KiB image: BASIC, KERNAL and character ROMs, then the 1541 drive ROM"
-
-  [cores.presentation]
-  maker = "Commodore"
-  year = "1986"
-  family_label = "Commodore 64"
-  order = 140
-  mark = "C64"
-  model = "C64C PAL"
-  media = "Disk .d64"
-  hint = "Drive  ·  1541  ·  unit 0"
-  drive = "Drive 8"
-  room = "example.core"
-
-  [[cores.presentation.facts]]
-  label = "Memory"
-  value = "64K"
-
-  [[cores.presentation.facts]]
-  label = "Sound"
-  value = "SID 8580"
-
-  [[cores.presentation.facts]]
-  label = "Joysticks"
-  value = "Pad 1 is port 2, pad 2 is port 1"
-
-  [[cores.presentation.facts]]
-  label = "Drives"
-  value = "One 1541 disk drive. No tape or cartridge yet"
-
-[[cores]]
-core_id = "fes.c64c-ntsc"
-label = "Commodore 64C (NTSC)"
-system = "c64"
-family_id = "fes.c64"
-icon = "icons/c64.png"
-core_class = "computer"
-standing = "experimental"
-release_scope = "held-back"
-license = "GPL-3.0-or-later"
-archive = "fcore/de10_nano/fes.c64c-ntsc.fcore"
-
-  [cores.media_profile]
-  extensions = [".d64"]
-  requires_media = false
-  supports_saves = false
-  firmware_file = "one 36 KiB image: BASIC, KERNAL and character ROMs, then the 1541 drive ROM"
-
-  [cores.presentation]
-  maker = "Commodore"
-  year = "1986"
-  family_label = "Commodore 64"
-  order = 150
-  mark = "C64"
-  model = "C64C NTSC"
-  media = "Disk .d64"
-  hint = "Drive  ·  1541  ·  unit 0"
-  drive = "Drive 8"
-  room = "example.core"
-
-  [[cores.presentation.facts]]
-  label = "Memory"
-  value = "64K"
-
-  [[cores.presentation.facts]]
-  label = "Sound"
-  value = "SID 8580"
+  value = "SID 6581, or 8580 on the C64C"
 
   [[cores.presentation.facts]]
   label = "Joysticks"
@@ -496,7 +184,7 @@ archive = "fcore/de10_nano/fes.c64c-ntsc.fcore"
 
 [[cores]]
 core_id = "fes.spectrum"
-label = "ZX Spectrum 48K"
+label = "ZX Spectrum"
 system = "spectrum"
 family_id = "spectrum"
 icon = "icons/spectrum.png"
@@ -510,159 +198,37 @@ archive = "fcore/de10_nano/fes.spectrum.fcore"
   extensions = [".tzx", ".tap", ".pzx", ".csw", ".z80", ".sna", ".szx", ".dsk", ".trd", ".scl"]
   requires_media = false
   supports_saves = false
-  firmware_file = "a 16 KiB 48K ROM"
+  firmware_file = "a 48K, 128K, +2A or +3, or Pentagon ROM file, or one 160 KiB file with all of them in that order"
 
   [cores.presentation]
   maker = "Sinclair"
   year = "1982"
   family_label = "ZX Spectrum"
   order = 50
-  mark = "48K"
-  model = "48K"
-  media = "Tape or snapshot"
-  hint = "Tape .tzx / .tap / .pzx / .csw; snapshot .z80 / .sna"
-  room = "example.core"
-
-  [[cores.presentation.facts]]
-  label = "Memory"
-  value = "48K"
-
-  [[cores.presentation.facts]]
-  label = "Sound"
-  value = "Beeper"
-
-  [[cores.presentation.facts]]
-  label = "Joysticks"
-  value = "Pad 1 is Kempston, pad 2 is Sinclair"
-
-  [[cores.presentation.facts]]
-  label = "Saves"
-  value = "Tape saving is not available yet"
-
-[[cores]]
-core_id = "fes.spectrum128"
-label = "ZX Spectrum 128K"
-system = "spectrum"
-family_id = "spectrum"
-icon = "icons/spectrum.png"
-core_class = "computer"
-standing = "experimental"
-release_scope = "v1"
-license = "GPL-3.0-or-later"
-archive = "fcore/de10_nano/fes.spectrum128.fcore"
-
-  [cores.media_profile]
-  extensions = [".tzx", ".tap", ".pzx", ".csw", ".z80", ".sna", ".szx", ".dsk", ".trd", ".scl"]
-  requires_media = false
-  supports_saves = false
-  firmware_file = "a 32 KiB 128K or +2 ROM (ROM 0, then ROM 1)"
-
-  [cores.presentation]
-  maker = "Sinclair"
-  year = "1985"
-  family_label = "ZX Spectrum"
-  order = 60
-  mark = "128K"
-  model = "128K/+2"
-  media = "Tape or snapshot"
-  hint = "Tape .tzx / .tap / .pzx / .csw; snapshot .z80 / .sna"
-  room = "example.core"
-
-  [[cores.presentation.facts]]
-  label = "Memory"
-  value = "128K"
-
-  [[cores.presentation.facts]]
-  label = "Saves"
-  value = "Tape saving is not available yet"
-
-[[cores]]
-core_id = "fes.spectrum-plus3"
-label = "ZX Spectrum +3"
-system = "spectrum"
-family_id = "spectrum"
-icon = "icons/spectrum.png"
-core_class = "computer"
-standing = "experimental"
-release_scope = "v1"
-license = "GPL-3.0-or-later"
-archive = "fcore/de10_nano/fes.spectrum-plus3.fcore"
-
-  [cores.media_profile]
-  extensions = [".tzx", ".tap", ".pzx", ".csw", ".z80", ".sna", ".szx", ".dsk", ".trd", ".scl"]
-  requires_media = false
-  supports_saves = false
-  firmware_file = "a 64 KiB +2A or +3 ROM (ROMs 0 to 3)"
-
-  [cores.presentation]
-  maker = "Sinclair"
-  year = "1987"
-  family_label = "ZX Spectrum"
-  order = 70
-  mark = "+3"
-  model = "+2A/+3"
+  mark = "SPECTRUM"
+  model = "48K, 128K, +3 and Pentagon"
   media = "Tape, snapshot or disk"
-  disk = "Disk .dsk"
+  disk = "Disk .dsk / .trd / .scl"
   cassette = "Tape or snapshot"
-  hint = "Disk .dsk; snapshot .z80 / .sna"
+  hint = "Disk .dsk / .trd / .scl; tape .tzx / .tap; snapshot .z80 / .sna"
   drive = "Drive A"
   room = "example.core"
 
   [[cores.presentation.facts]]
+  label = "Models"
+  value = "48K, 128K/+2, +2A/+3 and Pentagon 128, set for each game"
+
+  [[cores.presentation.facts]]
   label = "Memory"
-  value = "128K"
+  value = "48K or 128K"
 
   [[cores.presentation.facts]]
   label = "Sound"
-  value = "Beeper and AY"
+  value = "Beeper, and AY on the 128K models"
 
   [[cores.presentation.facts]]
   label = "Joysticks"
   value = "Pad 1 is Kempston, pad 2 is Sinclair"
-
-  [[cores.presentation.facts]]
-  label = "Drives"
-  value = "Cassette and one 3-inch drive. No drive B"
-
-  [[cores.presentation.facts]]
-  label = "Saves"
-  value = "Tape saving is not available yet"
-
-[[cores]]
-core_id = "fes.pentagon"
-label = "Pentagon 128"
-system = "spectrum"
-family_id = "spectrum"
-icon = "icons/spectrum.png"
-core_class = "computer"
-standing = "experimental"
-release_scope = "v1"
-license = "GPL-3.0-or-later"
-archive = "fcore/de10_nano/fes.pentagon.fcore"
-
-  [cores.media_profile]
-  extensions = [".tzx", ".tap", ".pzx", ".csw", ".z80", ".sna", ".szx", ".dsk", ".trd", ".scl"]
-  requires_media = false
-  supports_saves = false
-  firmware_file = "a 48 KiB image: the 128K ROMs, then TR-DOS"
-
-  [cores.presentation]
-  maker = "Sinclair"
-  year = "1991"
-  family_label = "ZX Spectrum"
-  order = 80
-  mark = "128"
-  model = "Pentagon"
-  media = "Tape, snapshot or disk"
-  disk = "Disk .trd"
-  cassette = "Tape or snapshot"
-  hint = "Disk .trd; tape .tzx / .tap / .pzx / .csw"
-  drive = "Drive A"
-  room = "example.core"
-
-  [[cores.presentation.facts]]
-  label = "Memory"
-  value = "128K"
 
   [[cores.presentation.facts]]
   label = "Saves"
@@ -876,7 +442,7 @@ label = "Sinclair ZX81"
 system = "zx81"
 family_id = "zx81"
 icon = "icons/zx81.png"
-description = "PAL · 8 KiB BASIC · 1 KiB RAM"
+description = "ZX81, ZX80, Timex Sinclair 1000 and 1500"
 core_class = "computer"
 standing = "supported"
 release_scope = "v1"
@@ -890,7 +456,7 @@ archive = "fcore/de25_nano/fes.zx81.fcore"
   extensions = [".p", ".o"]
   requires_media = false
   supports_saves = false
-  firmware_file = "an 8 KiB ZX81 BASIC ROM"
+  firmware_file = "an 8 KiB ZX81 or Timex ROM, a 4 KiB ZX80 ROM, or one 12 KiB file with both in that order"
 
   [cores.presentation]
   maker = "Sinclair"
@@ -898,117 +464,22 @@ archive = "fcore/de25_nano/fes.zx81.fcore"
   family_label = "Sinclair ZX81"
   order = 10
   mark = "ZX81"
-  model = "ZX81"
-  media = "Cassette .p"
+  model = "ZX81, ZX80 and Timex"
+  media = "Cassette .p / .o"
   hint = "Type LOAD \"\", then RUN."
   room = "example.core"
 
   [[cores.presentation.facts]]
+  label = "Models"
+  value = "ZX81, ZX80, TS1000 and TS1500, set for each game"
+
+  [[cores.presentation.facts]]
   label = "Memory"
-  value = "1K, or 16K with the RAM pack"
+  value = "16K, or as sold"
 
   [[cores.presentation.facts]]
   label = "Saves"
   value = "SAVE keeps your program as a new cassette"
-
-[[cores]]
-core_id = "fes.zx80"
-label = "Sinclair ZX80"
-system = "zx81"
-family_id = "zx81"
-icon = "icons/zx81.png"
-description = "PAL · 4 KiB BASIC · 1 KiB RAM"
-core_class = "computer"
-standing = "experimental"
-release_scope = "v1"
-license = "GPL-3.0-or-later"
-archive = "fcore/de25_nano/fes.zx80.fcore"
-
-  [cores.compatibility]
-  platform = "de25_nano"
-
-  [cores.media_profile]
-  extensions = [".p", ".o"]
-  requires_media = false
-  supports_saves = false
-  firmware_file = "a 4 KiB ZX80 BASIC ROM"
-
-  [cores.presentation]
-  maker = "Sinclair"
-  year = "1980"
-  family_label = "Sinclair ZX81"
-  order = 20
-  mark = "ZX80"
-  model = "ZX80"
-  media = "Cassette .p"
-  hint = "Choose a saved program before starting."
-  room = "example.core"
-
-[[cores]]
-core_id = "fes.ts1000"
-label = "Timex Sinclair 1000"
-system = "zx81"
-family_id = "zx81"
-icon = "icons/zx81.png"
-description = "NTSC · 8 KiB BASIC · 2 KiB RAM"
-core_class = "computer"
-standing = "experimental"
-release_scope = "v1"
-license = "GPL-3.0-or-later"
-archive = "fcore/de25_nano/fes.ts1000.fcore"
-
-  [cores.compatibility]
-  platform = "de25_nano"
-
-  [cores.media_profile]
-  extensions = [".p", ".o"]
-  requires_media = false
-  supports_saves = false
-  firmware_file = "an 8 KiB ZX81 or TS1000 ROM"
-
-  [cores.presentation]
-  maker = "Sinclair"
-  year = "1982"
-  family_label = "Sinclair ZX81"
-  order = 30
-  mark = "TS1000"
-  model = "TS1000"
-  media = "Cassette .p"
-  hint = "Type LOAD \"\", then RUN."
-  room = "example.core"
-
-[[cores]]
-core_id = "fes.ts1500"
-label = "Timex Sinclair 1500"
-system = "zx81"
-family_id = "zx81"
-icon = "icons/zx81.png"
-description = "NTSC · 8 KiB BASIC · 16 KiB RAM"
-core_class = "computer"
-standing = "experimental"
-release_scope = "v1"
-license = "GPL-3.0-or-later"
-archive = "fcore/de25_nano/fes.ts1500.fcore"
-
-  [cores.compatibility]
-  platform = "de25_nano"
-
-  [cores.media_profile]
-  extensions = [".p", ".o"]
-  requires_media = false
-  supports_saves = false
-  firmware_file = "an 8 KiB TS1500 ROM"
-
-  [cores.presentation]
-  maker = "Sinclair"
-  year = "1983"
-  family_label = "Sinclair ZX81"
-  order = 40
-  mark = "TS1500"
-  model = "TS1500"
-  media = "Cassette .p"
-  hint = "Type LOAD \"\", then RUN."
-  room = "example.core"
 
 [[cores]]
 core_id = "fes.pcxt-dos"
@@ -1093,11 +564,15 @@ archive = "fcore/de25_nano/fes.c64.fcore"
   family_label = "Commodore 64"
   order = 100
   mark = "C64"
-  model = "C64 PAL"
+  model = "C64 and C64C"
   media = "Disk .d64"
   hint = "Drive  ·  1541  ·  unit 0"
   drive = "Drive 8"
   room = "example.core"
+
+  [[cores.presentation.facts]]
+  label = "Models"
+  value = "C64 PAL, NTSC, early NTSC or PAL-N, C64C PAL or NTSC, set for each game"
 
   [[cores.presentation.facts]]
   label = "Memory"
@@ -1105,7 +580,7 @@ archive = "fcore/de25_nano/fes.c64.fcore"
 
   [[cores.presentation.facts]]
   label = "Sound"
-  value = "SID 6581"
+  value = "SID 6581, or 8580 on the C64C"
 
   [[cores.presentation.facts]]
   label = "Joysticks"
@@ -1117,7 +592,7 @@ archive = "fcore/de25_nano/fes.c64.fcore"
 
 [[cores]]
 core_id = "fes.spectrum"
-label = "ZX Spectrum 48K"
+label = "ZX Spectrum"
 system = "spectrum"
 family_id = "spectrum"
 icon = "icons/spectrum.png"
@@ -1134,168 +609,37 @@ archive = "fcore/de25_nano/fes.spectrum.fcore"
   extensions = [".tzx", ".tap", ".pzx", ".csw", ".z80", ".sna", ".szx", ".dsk", ".trd", ".scl"]
   requires_media = false
   supports_saves = false
-  firmware_file = "a 16 KiB 48K ROM"
+  firmware_file = "a 48K, 128K, +2A or +3, or Pentagon ROM file, or one 160 KiB file with all of them in that order"
 
   [cores.presentation]
   maker = "Sinclair"
   year = "1982"
   family_label = "ZX Spectrum"
   order = 50
-  mark = "48K"
-  model = "48K"
-  media = "Tape or snapshot"
-  hint = "Tape .tzx / .tap / .pzx / .csw; snapshot .z80 / .sna"
-  room = "example.core"
-
-  [[cores.presentation.facts]]
-  label = "Memory"
-  value = "48K"
-
-  [[cores.presentation.facts]]
-  label = "Sound"
-  value = "Beeper"
-
-  [[cores.presentation.facts]]
-  label = "Joysticks"
-  value = "Pad 1 is Kempston, pad 2 is Sinclair"
-
-  [[cores.presentation.facts]]
-  label = "Saves"
-  value = "Tape saving is not available yet"
-
-[[cores]]
-core_id = "fes.spectrum128"
-label = "ZX Spectrum 128K"
-system = "spectrum"
-family_id = "spectrum"
-icon = "icons/spectrum.png"
-core_class = "computer"
-standing = "experimental"
-release_scope = "v1"
-license = "GPL-3.0-or-later"
-archive = "fcore/de25_nano/fes.spectrum128.fcore"
-
-  [cores.compatibility]
-  platform = "de25_nano"
-
-  [cores.media_profile]
-  extensions = [".tzx", ".tap", ".pzx", ".csw", ".z80", ".sna", ".szx", ".dsk", ".trd", ".scl"]
-  requires_media = false
-  supports_saves = false
-  firmware_file = "a 32 KiB 128K or +2 ROM (ROM 0, then ROM 1)"
-
-  [cores.presentation]
-  maker = "Sinclair"
-  year = "1985"
-  family_label = "ZX Spectrum"
-  order = 60
-  mark = "128K"
-  model = "128K/+2"
-  media = "Tape or snapshot"
-  hint = "Tape .tzx / .tap / .pzx / .csw; snapshot .z80 / .sna"
-  room = "example.core"
-
-  [[cores.presentation.facts]]
-  label = "Memory"
-  value = "128K"
-
-  [[cores.presentation.facts]]
-  label = "Saves"
-  value = "Tape saving is not available yet"
-
-[[cores]]
-core_id = "fes.spectrum-plus3"
-label = "ZX Spectrum +3"
-system = "spectrum"
-family_id = "spectrum"
-icon = "icons/spectrum.png"
-core_class = "computer"
-standing = "experimental"
-release_scope = "v1"
-license = "GPL-3.0-or-later"
-archive = "fcore/de25_nano/fes.spectrum-plus3.fcore"
-
-  [cores.compatibility]
-  platform = "de25_nano"
-
-  [cores.media_profile]
-  extensions = [".tzx", ".tap", ".pzx", ".csw", ".z80", ".sna", ".szx", ".dsk", ".trd", ".scl"]
-  requires_media = false
-  supports_saves = false
-  firmware_file = "a 64 KiB +2A or +3 ROM (ROMs 0 to 3)"
-
-  [cores.presentation]
-  maker = "Sinclair"
-  year = "1987"
-  family_label = "ZX Spectrum"
-  order = 70
-  mark = "+3"
-  model = "+2A/+3"
+  mark = "SPECTRUM"
+  model = "48K, 128K, +3 and Pentagon"
   media = "Tape, snapshot or disk"
-  disk = "Disk .dsk"
+  disk = "Disk .dsk / .trd / .scl"
   cassette = "Tape or snapshot"
-  hint = "Disk .dsk; snapshot .z80 / .sna"
+  hint = "Disk .dsk / .trd / .scl; tape .tzx / .tap; snapshot .z80 / .sna"
   drive = "Drive A"
   room = "example.core"
 
   [[cores.presentation.facts]]
+  label = "Models"
+  value = "48K, 128K/+2, +2A/+3 and Pentagon 128, set for each game"
+
+  [[cores.presentation.facts]]
   label = "Memory"
-  value = "128K"
+  value = "48K or 128K"
 
   [[cores.presentation.facts]]
   label = "Sound"
-  value = "Beeper and AY"
+  value = "Beeper, and AY on the 128K models"
 
   [[cores.presentation.facts]]
   label = "Joysticks"
   value = "Pad 1 is Kempston, pad 2 is Sinclair"
-
-  [[cores.presentation.facts]]
-  label = "Drives"
-  value = "Cassette and one 3-inch drive. No drive B"
-
-  [[cores.presentation.facts]]
-  label = "Saves"
-  value = "Tape saving is not available yet"
-
-[[cores]]
-core_id = "fes.pentagon"
-label = "Pentagon 128"
-system = "spectrum"
-family_id = "spectrum"
-icon = "icons/spectrum.png"
-core_class = "computer"
-standing = "experimental"
-release_scope = "v1"
-license = "GPL-3.0-or-later"
-archive = "fcore/de25_nano/fes.pentagon.fcore"
-
-  [cores.compatibility]
-  platform = "de25_nano"
-
-  [cores.media_profile]
-  extensions = [".tzx", ".tap", ".pzx", ".csw", ".z80", ".sna", ".szx", ".dsk", ".trd", ".scl"]
-  requires_media = false
-  supports_saves = false
-  firmware_file = "a 48 KiB image: the 128K ROMs, then TR-DOS"
-
-  [cores.presentation]
-  maker = "Sinclair"
-  year = "1991"
-  family_label = "ZX Spectrum"
-  order = 80
-  mark = "128"
-  model = "Pentagon"
-  media = "Tape, snapshot or disk"
-  disk = "Disk .trd"
-  cassette = "Tape or snapshot"
-  hint = "Disk .trd; tape .tzx / .tap / .pzx / .csw"
-  drive = "Drive A"
-  room = "example.core"
-
-  [[cores.presentation.facts]]
-  label = "Memory"
-  value = "128K"
 
   [[cores.presentation.facts]]
   label = "Saves"
