@@ -129,7 +129,7 @@ release_scope = "v2"
 core_id = "mister.psx"
 origin = "mister-port"
 repo = "https://github.com/fes-system/PSX_MiSTer"
-commit = "66f9ed01c90591200e9231ccb71557d4219364f0"
+commit = "246fa70f8587f0d95df4ff410379bf756560174a"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -193,7 +193,7 @@ release_scope = "v2"
 family = "amiga"
 origin = "native"
 repo = "https://github.com/fes-system/fes-amiga"
-commit = "13cc9a51d6d9b25fd58a3a7898fec074606452d0"
+commit = "c783a3fc226a3a50fc07da3f75523dfbf96c504d"
 
 [[cores]]
 family = "spectrum"
@@ -205,7 +205,7 @@ commit = "486b9cd021a3befa54561a28b792725ca5c04409"
 family = "atari-st"
 origin = "native"
 repo = "https://github.com/fes-system/fes-atari-st"
-commit = "c2e083ed91ea5db19885f0ab7f33f1d4c74a3a2c"
+commit = "3c0465809ee797f522b70962574451d7b98ec8ec"
 
 [[cores]]
 family = "zx81"
