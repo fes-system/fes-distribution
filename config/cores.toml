@@ -208,6 +208,12 @@ repo = "https://github.com/fes-system/fes-atari-st"
 commit = "c2e083ed91ea5db19885f0ab7f33f1d4c74a3a2c"
 
 [[cores]]
+family = "zx81"
+origin = "native"
+repo = "https://github.com/fes-system/fes-zx81"
+commit = "3d8829d2e081d9077a8be08ec3e0ee47833a3bdf"
+
+[[cores]]
 core_id = "mister.fes-pce"
 origin = "mister-port"
 repo = "https://github.com/fes-system/fes-pce"
