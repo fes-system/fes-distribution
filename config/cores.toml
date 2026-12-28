@@ -49,7 +49,7 @@ release_scope = "held-back"
 core_id = "mister.nes"
 origin = "mister-port"
 repo = "https://github.com/fes-system/NES_MiSTer"
-commit = "aace0bf7fa6803c8459f868e7b1f9bc51fe4100c"
+commit = "2ebc552ec220c1c6ea2d471ada5b3145414cda3f"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -224,5 +224,29 @@ core_id = "mister.fes-pce"
 origin = "mister-port"
 repo = "https://github.com/fes-system/fes-pce"
 commit = "95db428e9fab58629a49c52444cb90be51f33424"
+boards = ["de25-nano"]
+release_scope = "held-back"
+
+[[cores]]
+core_id = "mister.sprint1"
+origin = "mister-port"
+repo = "https://github.com/fes-system/Arcade-Sprint1_MiSTer"
+commit = "eed9fec6fb3d443433eae9891619c6f1dc58b105"
+boards = ["de25-nano"]
+release_scope = "held-back"
+
+[[cores]]
+core_id = "mister.sprint2"
+origin = "mister-port"
+repo = "https://github.com/fes-system/Arcade-Sprint2_MiSTer"
+commit = "eab2d85b0607866c3bcdc55fd0467ae3378e08eb"
+boards = ["de25-nano"]
+release_scope = "held-back"
+
+[[cores]]
+core_id = "mister.superbreakout"
+origin = "mister-port"
+repo = "https://github.com/fes-system/Arcade-SuperBreakout_MiSTer"
+commit = "60fcff35ef723c7a1a253f96eb54346a4b9f9572"
 boards = ["de25-nano"]
 release_scope = "held-back"
