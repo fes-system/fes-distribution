@@ -230,3 +230,11 @@ repo = "https://github.com/fes-system/Arcade-Sprint2_MiSTer"
 commit = "eab2d85b0607866c3bcdc55fd0467ae3378e08eb"
 boards = ["de25-nano"]
 release_scope = "held-back"
+
+[[cores]]
+core_id = "mister.superbreakout"
+origin = "mister-port"
+repo = "https://github.com/fes-system/Arcade-SuperBreakout_MiSTer"
+commit = "60fcff35ef723c7a1a253f96eb54346a4b9f9572"
+boards = ["de25-nano"]
+release_scope = "held-back"
