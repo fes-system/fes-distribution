@@ -193,7 +193,7 @@ release_scope = "v2"
 family = "amiga"
 origin = "native"
 repo = "https://github.com/fes-system/fes-amiga"
-commit = "e109e06f6cbe9ae208b78a95ec2b42f469b1b142"
+commit = "13cc9a51d6d9b25fd58a3a7898fec074606452d0"
 
 [[cores]]
 family = "spectrum"
