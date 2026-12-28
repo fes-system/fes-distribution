@@ -199,7 +199,7 @@ commit = "13cc9a51d6d9b25fd58a3a7898fec074606452d0"
 family = "spectrum"
 origin = "native"
 repo = "https://github.com/fes-system/fes-spectrum"
-commit = "3754d6b5a1a92a352b23514f94aaca8f2a8d485f"
+commit = "486b9cd021a3befa54561a28b792725ca5c04409"
 
 [[cores]]
 family = "atari-st"
@@ -212,6 +212,12 @@ family = "zx81"
 origin = "native"
 repo = "https://github.com/fes-system/fes-zx81"
 commit = "3d8829d2e081d9077a8be08ec3e0ee47833a3bdf"
+
+[[cores]]
+family = "c64"
+origin = "native"
+repo = "https://github.com/fes-system/fes-c64"
+commit = "2814b82cfb5ebc0d3ad4f5bf7fd52bc493646438"
 
 [[cores]]
 core_id = "mister.fes-pce"

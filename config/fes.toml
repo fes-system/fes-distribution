@@ -4,4 +4,4 @@
 # PR: it is how kit software, OS images and fes-built cores reach the catalog.
 version = 1
 repo = "https://github.com/fes-system/fes"
-commit = "47499ca4f0b3cc659a1ee844337fc3b2eb5d0c12"
+commit = "ba1646dd5eaa3ac80805ed23afe9819ce7d6ec48"
