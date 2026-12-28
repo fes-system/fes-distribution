@@ -266,3 +266,11 @@ repo = "https://github.com/fes-system/Arcade-Ultratank_MiSTer"
 commit = "4a7562648717fbc3b4506042bfa26b02fcafdd3f"
 boards = ["de25-nano"]
 release_scope = "held-back"
+
+[[cores]]
+core_id = "mister.rshnatk"
+origin = "mister-port"
+repo = "https://github.com/fes-system/Arcade-RushnAttack_MiSTer"
+commit = "4ffce60efe68054b7938b3f7e50d0bd400b8dc13"
+boards = ["de25-nano"]
+release_scope = "held-back"
