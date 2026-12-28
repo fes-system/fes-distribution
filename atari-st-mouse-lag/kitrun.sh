@@ -10,9 +10,7 @@ G=$(echo "$E" | sed -n 's/.*"game_id": *"\([^"]*\)".*/\1/p' | head -1); [ -n "$G
 echo game=$G
 $F launch $G | head -c 500; echo
 sleep 20
-$F screenshot --source raw --format png /tmp/lag/$LABEL-before.png | head -c 300; echo
-timeout 120 ./mouselag
-$F screenshot --source raw --format png /tmp/lag/$LABEL-after.png | head -c 200; echo
+./mouselag /tmp/lag/$LABEL.frame
 $F stop | head -c 300; echo
 sleep 3
 $F core-remove $G | head -c 200; echo

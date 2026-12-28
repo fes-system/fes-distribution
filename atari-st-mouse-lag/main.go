@@ -18,6 +18,7 @@ import (
 
 type frame struct {
 	ns   int64
+	head [32]byte
 	data []byte
 }
 
@@ -88,7 +89,7 @@ func main() {
 				return
 			}
 			mu.Lock()
-			frames = append(frames, frame{int64(binary.LittleEndian.Uint64(h[16:])), d})
+			frames = append(frames, frame{int64(binary.LittleEndian.Uint64(h[16:])), h, d})
 			mu.Unlock()
 		}
 	}()
@@ -151,6 +152,13 @@ func main() {
 			t += x
 		}
 		fmt.Printf("RESULT %s n=%d mean=%.1f median=%.1f min=%.1f max=%.1f ms\n", name, len(v), t/float64(len(v)), v[len(v)/2], v[0], v[len(v)-1])
+	}
+	// The last frame, with its header, shows what was on the screen.
+	if len(os.Args) > 1 && len(frames) > 0 {
+		mu.Lock()
+		l := frames[len(frames)-1]
+		mu.Unlock()
+		die(os.WriteFile(os.Args[1], append(l.head[:], l.data...), 0o644))
 	}
 	sum("settle", stops)
 	sum("first", starts)
