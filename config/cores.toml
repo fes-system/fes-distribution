@@ -211,9 +211,9 @@ commit = "3c0465809ee797f522b70962574451d7b98ec8ec"
 core_id = "mister.fes-pce"
 origin = "mister-port"
 repo = "https://github.com/fes-system/fes-pce"
-commit = "95db428e9fab58629a49c52444cb90be51f33424"
+commit = "f1f3c7c5af3a72cbf401ac0ce2199e068e7405ff"
 boards = ["de25-nano"]
-release_scope = "held-back"
+release_scope = "v2"
 
 [[cores]]
 core_id = "mister.sprint1"
