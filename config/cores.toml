@@ -238,3 +238,9 @@ repo = "https://github.com/fes-system/Arcade-SuperBreakout_MiSTer"
 commit = "60fcff35ef723c7a1a253f96eb54346a4b9f9572"
 boards = ["de25-nano"]
 release_scope = "held-back"
+
+[[cores]]
+family = "nds"
+origin = "native"
+repo = "https://github.com/fes-system/fes-nds"
+commit = "6e2db61c690a95aa6d6a722ddafff926c64574d5"
