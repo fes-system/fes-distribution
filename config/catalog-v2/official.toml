@@ -1471,6 +1471,9 @@ release_scope = "v2"
 license = "GPL-3.0-or-later"
 archive = "fcore/de25_nano/fes.nds.fcore"
 
+  [cores.compatibility]
+  platform = "de25_nano"
+
   [cores.media_profile]
   extensions = [".nds"]
   requires_media = true
@@ -1480,6 +1483,7 @@ archive = "fcore/de25_nano/fes.nds.fcore"
   maker = "Nintendo"
   year = "2004"
   family_label = "Nintendo DS"
+  order = 310
   mark = "DS"
   media = "DS game card (.nds)"
   hint = "Runs original DS games with user-supplied system files."
