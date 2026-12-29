@@ -274,3 +274,9 @@ repo = "https://github.com/fes-system/Arcade-RushnAttack_MiSTer"
 commit = "4ffce60efe68054b7938b3f7e50d0bd400b8dc13"
 boards = ["de25-nano"]
 release_scope = "held-back"
+
+[[cores]]
+family = "nds"
+origin = "native"
+repo = "https://github.com/fes-system/fes-nds"
+commit = "029412a9a18ebc0267e07d2ace8811eb063c0973"
