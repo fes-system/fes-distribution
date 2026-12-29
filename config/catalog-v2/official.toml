@@ -1459,3 +1459,27 @@ archive = "fcore/de25_nano/fes.amiga-cd32-ntsc.fcore"
   [[cores.presentation.facts]]
   label = "Saves"
   value = "Kept for each game and disc"
+
+[[cores]]
+core_id = "fes.nds"
+label = "Nintendo DS"
+system = "nds"
+family_id = "nds"
+core_class = "handheld"
+standing = "experimental"
+release_scope = "v2"
+license = "GPL-3.0-or-later"
+archive = "fcore/de25_nano/fes.nds.fcore"
+
+  [cores.media_profile]
+  extensions = [".nds"]
+  requires_media = true
+  supports_saves = true
+
+  [cores.presentation]
+  maker = "Nintendo"
+  year = "2004"
+  family_label = "Nintendo DS"
+  mark = "DS"
+  media = "DS game card (.nds)"
+  hint = "Runs original DS games with user-supplied system files."
