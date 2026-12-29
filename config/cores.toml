@@ -288,3 +288,11 @@ family = "nds"
 origin = "native"
 repo = "https://github.com/fes-system/fes-nds"
 commit = "029412a9a18ebc0267e07d2ace8811eb063c0973"
+
+[[cores]]
+core_id = "mister.solomonskey"
+origin = "mister-port"
+repo = "https://github.com/fes-system/Arcade-SolomonsKey_MiSTer"
+commit = "5a71cde773a6924da479c9de380e0c9c10b057c1"
+boards = ["de25-nano"]
+release_scope = "held-back"
