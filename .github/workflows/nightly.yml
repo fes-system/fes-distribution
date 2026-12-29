@@ -124,6 +124,9 @@ jobs:
           bash scripts/ci_verilator.sh "$RUNNER_TEMP/fes-verilator" "$RUNNER_TEMP/fes-verilator-build"
           echo "VERILATOR_ROOT=$RUNNER_TEMP/fes-verilator/share/verilator" >> "$GITHUB_ENV"
           echo "$RUNNER_TEMP/fes-verilator/bin" >> "$GITHUB_PATH"
+      - name: Trust the mounted FES checkout for DS assembly
+        if: matrix.simulation == 'nds'
+        run: git config --global --add safe.directory "$(pwd -P)"
       - name: Assemble the family at its pin
         env:
           FAMILY_REPO: ${{ matrix.repo }}
