@@ -18,4 +18,5 @@ again $F core-remove $G
 [ "$had" = 0 ] && again curl -s -X DELETE $A/api/v1/target/core-packages/$ID
 echo "package still there: $(curl -s $A/api/v1/core-packages | grep -c "\"package_id\":\"$ID\"")"
 again curl -s -X DELETE $A/api/v1/library/storage/unused-media/$M
+curl -s -X DELETE $A/api/v1/library/storage/unused-media/b91082e99486ad458ca8411031fefbb364b2e64525b1ba1b9b98255958bf0861 >/dev/null
 curl -s $A/api/v1/session | grep -o '"state":"idle"' | head -1
