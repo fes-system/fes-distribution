@@ -185,7 +185,7 @@ release_scope = "v2"
 core_id = "mister.jtcps1"
 origin = "mister-port"
 repo = "https://github.com/fes-system/jtcores"
-commit = "e0ec3331f4c2a831695684046fc041678ad1aa5a"
+commit = "b43aff0798d7a7eeec10e138cb084f26bc54790f"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -193,7 +193,7 @@ release_scope = "v2"
 core_id = "mister.jtcps15"
 origin = "mister-port"
 repo = "https://github.com/fes-system/jtcores"
-commit = "e0ec3331f4c2a831695684046fc041678ad1aa5a"
+commit = "b43aff0798d7a7eeec10e138cb084f26bc54790f"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -201,7 +201,7 @@ release_scope = "v2"
 core_id = "mister.jtcps2"
 origin = "mister-port"
 repo = "https://github.com/fes-system/jtcores"
-commit = "e0ec3331f4c2a831695684046fc041678ad1aa5a"
+commit = "b43aff0798d7a7eeec10e138cb084f26bc54790f"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -209,7 +209,7 @@ release_scope = "v2"
 core_id = "mister.jts16b"
 origin = "mister-port"
 repo = "https://github.com/fes-system/jtcores"
-commit = "e0ec3331f4c2a831695684046fc041678ad1aa5a"
+commit = "b43aff0798d7a7eeec10e138cb084f26bc54790f"
 boards = ["de25-nano"]
 release_scope = "v2"
 
