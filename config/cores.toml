@@ -244,6 +244,12 @@ repo = "https://github.com/fes-system/fes-c64"
 commit = "2814b82cfb5ebc0d3ad4f5bf7fd52bc493646438"
 
 [[cores]]
+family = "cdi"
+origin = "native"
+repo = "https://github.com/fes-system/fes-cdi"
+commit = "626f3f080672b8403b3f517f768b2e041e139f41"
+
+[[cores]]
 core_id = "mister.fes-pce"
 origin = "mister-port"
 repo = "https://github.com/fes-system/fes-pce"
