@@ -163,12 +163,14 @@ func report(name string, v []float64) {
 		t/float64(len(ok)), ok[len(ok)/2], ok[len(ok)*9/10], ok[0], ok[len(ok)-1])
 }
 
-func runtimeStatus() (string, float64) {
+func runtimeStatus() (string, float64) { return runtimeAsk("status") }
+
+func runtimeAsk(op string) (string, float64) {
 	t := time.Now()
 	c, err := net.Dial("unix", "/run/mister-runtime.sock")
 	die(err)
 	defer c.Close()
-	c.Write([]byte("{\"protocol\":2,\"operation\":\"status\"}\n"))
+	fmt.Fprintf(c, "{\"protocol\":2,\"operation\":%q}\n", op)
 	s, err := bufio.NewReaderSize(c, 1<<16).ReadString('\n')
 	die(err)
 	return s, float64(time.Since(t).Microseconds()) / 1000
@@ -339,6 +341,11 @@ func main() {
 		a := float64(i) / 125 * 2 * math.Pi * 2
 		p.emit([3]int32{3, 0, int32(128 + 120*math.Cos(a))}, [3]int32{3, 1, int32(128 + 120*math.Sin(a))})
 	})
+	if h, _ := runtimeAsk("cpu_hdmi_status"); strings.Contains(h, "\"cpu_hdmi\"") {
+		fmt.Println("HDMI:", h[strings.Index(h, "\"cpu_hdmi\""):])
+	} else {
+		fmt.Println("HDMI: no cpu_hdmi in", len(h), "bytes")
+	}
 	mu.Lock()
 	l, n := frames[len(frames)-1], len(frames)
 	fmt.Printf("frame interval %.1f ms\n", float64(l.ns-frames[0].ns)/1e6/float64(n-1))
