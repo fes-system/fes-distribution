@@ -1571,3 +1571,115 @@ archive = "fcore/de25_nano/fes.amiga-4000-ntsc.fcore"
   [[cores.presentation.facts]]
   label = "Hard disk"
   value = "Optional .img"
+
+[[cores]]
+core_id = "fes.amiga-4000-fast"
+label = "Amiga 4000 with fast 680x0"
+system = "amiga"
+family_id = "fes.amiga"
+core_class = "computer"
+standing = "experimental"
+release_scope = "held-back"
+license = "GPL-3.0-or-later"
+archive = "fcore/de25_nano/fes.amiga-4000-fast.fcore"
+
+  [cores.compatibility]
+  platform = "de25_nano"
+
+  [cores.media_profile]
+  extensions = [".adf"]
+  requires_media = false
+  supports_saves = false
+  firmware_file = "a 512 KiB Kickstart 3.1 ROM for the A4000"
+
+  [cores.presentation]
+  maker = "Commodore"
+  year = "1992"
+  family_label = "Amiga"
+  order = 266
+  mark = "A4000"
+  model = "A4000 fast 680x0"
+  media = "Disk .adf"
+  hint = "DF0:  ·  880K .adf disk"
+  drive = "DF0:"
+  room = "example.core"
+
+  [[cores.presentation.facts]]
+  label = "Memory"
+  value = "2M chip, 64M fast"
+
+  [[cores.presentation.facts]]
+  label = "Processor"
+  value = "Runs 68040 programs, with FPU, 170 MHz"
+
+  [[cores.presentation.facts]]
+  label = "Chips"
+  value = "AGA: Alice, Lisa and Paula"
+
+  [[cores.presentation.facts]]
+  label = "Joysticks"
+  value = "Pad 1 is port 2, pad 2 is port 1"
+
+  [[cores.presentation.facts]]
+  label = "Drives"
+  value = "DF0: and DF1:. DF1: is there only with a disk at start"
+
+  [[cores.presentation.facts]]
+  label = "Hard disk"
+  value = "Optional .img, best with 68040.library"
+
+[[cores]]
+core_id = "fes.amiga-4000-fast-ntsc"
+label = "Amiga 4000 with fast 680x0 (NTSC)"
+system = "amiga"
+family_id = "fes.amiga"
+core_class = "computer"
+standing = "experimental"
+release_scope = "held-back"
+license = "GPL-3.0-or-later"
+archive = "fcore/de25_nano/fes.amiga-4000-fast-ntsc.fcore"
+
+  [cores.compatibility]
+  platform = "de25_nano"
+
+  [cores.media_profile]
+  extensions = [".adf"]
+  requires_media = false
+  supports_saves = false
+  firmware_file = "a 512 KiB Kickstart 3.1 ROM for the A4000"
+
+  [cores.presentation]
+  maker = "Commodore"
+  year = "1992"
+  family_label = "Amiga"
+  order = 267
+  mark = "A4000"
+  model = "A4000 fast 680x0 NTSC"
+  media = "Disk .adf"
+  hint = "DF0:  ·  880K .adf disk"
+  drive = "DF0:"
+  room = "example.core"
+
+  [[cores.presentation.facts]]
+  label = "Memory"
+  value = "2M chip, 64M fast"
+
+  [[cores.presentation.facts]]
+  label = "Processor"
+  value = "Runs 68040 programs, with FPU, 172 MHz"
+
+  [[cores.presentation.facts]]
+  label = "Chips"
+  value = "AGA: Alice, Lisa and Paula"
+
+  [[cores.presentation.facts]]
+  label = "Joysticks"
+  value = "Pad 1 is port 2, pad 2 is port 1"
+
+  [[cores.presentation.facts]]
+  label = "Drives"
+  value = "DF0: and DF1:. DF1: is there only with a disk at start"
+
+  [[cores.presentation.facts]]
+  label = "Hard disk"
+  value = "Optional .img, best with 68040.library"
