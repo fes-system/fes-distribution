@@ -1,0 +1,46 @@
+// mkhdf GAME.zip BIOSDIR OUT.hdf : the same hard disk the kit makes for a WHDLoad game that needs no Kickstart file.
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"github.com/fes-system/fes/sources/software/internal/whdload"
+)
+
+func die(err error) {
+	if err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
+}
+func main() {
+	f, err := os.Open(os.Args[1])
+	die(err)
+	st, _ := f.Stat()
+	g, err := whdload.Open(f, st.Size())
+	die(err)
+	k, err := g.Kickstarts()
+	fmt.Println("kickstarts", k, err)
+	var s whdload.System
+	es, _ := os.ReadDir(os.Args[2])
+	for _, e := range es {
+		b, err := os.Open(filepath.Join(os.Args[2], e.Name()))
+		if err != nil {
+			continue
+		}
+		if st, _ := b.Stat(); st.Mode().IsRegular() {
+			_ = s.Add(e.Name(), b, st.Size())
+		}
+		b.Close()
+	}
+	fmt.Println("loader", len(s.Loader))
+	im, err := g.Image([]whdload.SystemFile{{Path: "C/WHDLoad", Data: s.Loader}})
+	die(err)
+	o, err := os.Create(os.Args[3])
+	die(err)
+	die(im.Write(o))
+	die(o.Truncate(im.Size()))
+	fmt.Println(im.Size())
+}

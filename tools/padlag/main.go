@@ -268,6 +268,10 @@ func ticks() map[string]int {
 }
 
 func main() {
+	if len(os.Args) > 2 && os.Args[1] == "game" {
+		game(os.Args[2])
+		return
+	}
 	p := newPad()
 	defer func() {
 		_, _, _ = syscall.Syscall(syscall.SYS_IOCTL, p.f.Fd(), 0x5502, 0)
