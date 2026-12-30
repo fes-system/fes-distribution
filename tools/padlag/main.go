@@ -7,12 +7,12 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"io"
 	"math"
 	"math/rand"
 	"net"
-	"net/http"
 	"os"
 	"sort"
 	"strings"
@@ -24,7 +24,6 @@ import (
 
 type frame struct {
 	ns   int64
-	head [32]byte
 	data []byte
 }
 
@@ -95,54 +94,91 @@ func newPad() *pad {
 	return &pad{f: f}
 }
 
-var mu sync.Mutex
-var frames []frame
-
-func last() []byte {
-	mu.Lock()
-	defer mu.Unlock()
-	if len(frames) == 0 {
-		die(fmt.Errorf("no frames"))
+// grab takes the core's own picture straight from the runtime, which hands
+// over a file, so that measuring costs the kit little.
+func grab() frame {
+	for try := 0; ; try++ {
+		f, err := capture()
+		if err == nil {
+			grabs++
+			return f
+		}
+		if try == 40 {
+			die(err)
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
-	return frames[len(frames)-1].data
 }
-func since(t int64) (out []frame) {
-	mu.Lock()
-	defer mu.Unlock()
-	for _, f := range frames {
-		if f.ns >= t {
-			out = append(out, f)
+
+func capture() (frame, error) {
+	c, err := net.Dial("unix", "/run/mister-runtime.sock")
+	if err != nil {
+		return frame{}, err
+	}
+	defer c.Close()
+	u := c.(*net.UnixConn)
+	u.SetDeadline(time.Now().Add(5 * time.Second))
+	fmt.Fprint(c, "{\"protocol\":2,\"operation\":\"capture_frame\",\"source\":\"raw\"}\n")
+	var line []byte
+	fd := -1
+	for !bytes.HasSuffix(line, []byte("\n")) {
+		b, oob := make([]byte, 1<<16), make([]byte, 128)
+		n, on, _, _, err := u.ReadMsgUnix(b, oob)
+		if err != nil {
+			return frame{}, err
+		}
+		line = append(line, b[:n]...)
+		if ms, _ := syscall.ParseSocketControlMessage(oob[:on]); len(ms) > 0 {
+			if fds, _ := syscall.ParseUnixRights(&ms[0]); len(fds) > 0 {
+				fd = fds[0]
+			}
+		}
+		if n == 0 {
+			break
 		}
 	}
-	if len(frames) > 300 {
-		frames = append([]frame(nil), frames[len(frames)-100:]...)
+	if fd < 0 {
+		return frame{}, fmt.Errorf("no picture: %.300s", line)
 	}
-	return
+	f := os.NewFile(uintptr(fd), "frame")
+	defer f.Close()
+	i := bytes.Index(line, []byte("\"monotonic_ns\":"))
+	if i < 0 {
+		return frame{}, fmt.Errorf("no time in the reply")
+	}
+	var ns int64
+	fmt.Sscan(string(line[i+15:min(len(line), i+40)]), &ns)
+	d, err := io.ReadAll(io.NewSectionReader(f, 0, 1<<24))
+	return frame{ns: ns, data: d}, err
 }
 
-// firstChange is the time from t to the first frame that differs from before.
+var grabs int
+
+func last() []byte { return grab().data }
+
+// firstChange grabs pictures until one taken after t differs from before.
 func firstChange(t int64, before []byte) float64 {
-	for _, f := range since(t) {
-		if !bytes.Equal(f.data, before) {
+	for mono()-t < 1500e6 {
+		if f := grab(); f.ns >= t && !bytes.Equal(f.data, before) {
 			return float64(f.ns-t) / 1e6
 		}
 	}
 	return math.NaN()
 }
 
-// settled is the time from t to the first frame from which the picture stays
-// as it is at the end.
+// settled is the time from t to the first picture that then stays.
 func settled(t int64) float64 {
-	fr := since(t)
-	if len(fr) == 0 {
-		return math.NaN()
+	at, prev := 0.0, grab()
+	for mono()-t < 1800e6 {
+		f := grab()
+		if !bytes.Equal(f.data, prev.data) {
+			at = float64(f.ns-t) / 1e6
+		}
+		prev = f
 	}
-	i := len(fr) - 1
-	for i > 0 && bytes.Equal(fr[i-1].data, fr[len(fr)-1].data) {
-		i--
-	}
-	return float64(fr[i].ns-t) / 1e6
+	return at
 }
+
 func report(name string, v []float64) {
 	var ok []float64
 	for _, x := range v {
@@ -174,6 +210,28 @@ func runtimeAsk(op string) (string, float64) {
 	s, err := bufio.NewReaderSize(c, 1<<16).ReadString('\n')
 	die(err)
 	return s, float64(time.Since(t).Microseconds()) / 1000
+}
+
+// hdmi reports what the picture on the TV did over a while.
+func hdmi(name string, d time.Duration) {
+	type stage struct{ Calls, Total_ns int64 }
+	read := func() (o struct {
+		Cpu_hdmi struct {
+			Frames_presented, Source_frames_observed, Source_frames_skipped, Wall_ns int64
+			Capture_to_displayed, Scale_write                                        stage
+		}
+	}) {
+		s, _ := runtimeAsk("cpu_hdmi_status")
+		die(json.Unmarshal([]byte(s), &o))
+		return
+	}
+	a := read().Cpu_hdmi
+	time.Sleep(d)
+	b := read().Cpu_hdmi
+	n := float64(max(1, b.Capture_to_displayed.Calls-a.Capture_to_displayed.Calls))
+	fmt.Printf("HDMI %s: %.1f s, core drew %d frames, TV got %d, %d skipped, core to TV %.1f ms\n", name, float64(b.Wall_ns-a.Wall_ns)/1e9,
+		b.Source_frames_observed-a.Source_frames_observed, b.Frames_presented-a.Frames_presented, b.Source_frames_skipped-a.Source_frames_skipped,
+		float64(b.Capture_to_displayed.Total_ns-a.Capture_to_displayed.Total_ns)/n/1e6)
 }
 func difference(a, b string) string {
 	n := min(len(a), len(b))
@@ -217,28 +275,6 @@ func main() {
 	rest := [][3]int32{{3, 0, 128}, {3, 1, 128}, {3, 3, 128}, {3, 4, 128}, {3, 2, 0}, {3, 5, 0}}
 	p.emit(rest...)
 	time.Sleep(5 * time.Second)
-	resp, err := http.Get("http://127.0.0.1:8787/api/v1/session/stream?source=raw&format=raw&fps=30")
-	die(err)
-	if resp.StatusCode != 200 {
-		b, _ := io.ReadAll(resp.Body)
-		die(fmt.Errorf("stream %d %s", resp.StatusCode, b))
-	}
-	go func() {
-		for {
-			var h [32]byte
-			if _, err := io.ReadFull(resp.Body, h[:]); err != nil {
-				return
-			}
-			d := make([]byte, binary.LittleEndian.Uint32(h[24:]))
-			if _, err := io.ReadFull(resp.Body, d); err != nil {
-				return
-			}
-			mu.Lock()
-			frames = append(frames, frame{int64(binary.LittleEndian.Uint64(h[16:])), h, d})
-			mu.Unlock()
-		}
-	}()
-	time.Sleep(2 * time.Second)
 	still := last()
 	time.Sleep(time.Second)
 	fmt.Println("picture is still:", bytes.Equal(still, last()))
@@ -256,21 +292,25 @@ func main() {
 	fmt.Println("runtime status bytes", len(a))
 	report("runtime-status-round-trip", rtt)
 
+	hdmi("left alone", 5*time.Second)
+	for i := 0; i < 20; i++ {
+		grab()
+	}
 	single := func(name string, on, off [3]int32) {
 		var down, up []float64
 		c0 := ticks()
-		t0 := time.Now()
+		t0, g0 := time.Now(), grabs
 		for i := 0; i < 24; i++ {
 			before := last()
 			t := mono()
 			p.emit(on)
-			time.Sleep(time.Duration(350+rand.Intn(60)) * time.Millisecond)
 			down = append(down, firstChange(t, before))
+			time.Sleep(time.Duration(200+rand.Intn(60)) * time.Millisecond)
 			before = last()
 			t = mono()
 			p.emit(off)
-			time.Sleep(time.Duration(350+rand.Intn(60)) * time.Millisecond)
 			up = append(up, firstChange(t, before))
+			time.Sleep(time.Duration(200+rand.Intn(60)) * time.Millisecond)
 		}
 		report(name+" press", down)
 		report(name+" release", up)
@@ -278,7 +318,7 @@ func main() {
 		for n := range c1 {
 			c1[n] -= c0[n]
 		}
-		fmt.Printf("  cpu ticks in %.0f s: %v\n", time.Since(t0).Seconds(), c1)
+		fmt.Printf("  %d pictures and cpu ticks in %.0f s: %v\n", grabs-g0, time.Since(t0).Seconds(), c1)
 	}
 	// noise: what a real pad does all the time, 250 reports a second with
 	// sticks that never rest exactly.
@@ -295,7 +335,7 @@ func main() {
 					return
 				case <-tick.C:
 					j := func() int32 { return 126 + int32(rand.Intn(4)) }
-					p.emit([3]int32{3, 0, j()}, [3]int32{3, 1, j()}, [3]int32{3, 3, j()}, [3]int32{3, 4, j()})
+					p.emit([3]int32{3, int32([]int{0, 1, 3, 4}[rand.Intn(4)]), j()})
 				}
 			}
 		}()
@@ -322,7 +362,6 @@ func main() {
 			}
 			p.emit([3]int32{3, 16, 0}, [3]int32{3, 17, 0}, [3]int32{3, 0, 128}, [3]int32{3, 1, 128}, fire[1])
 			t := mono()
-			time.Sleep(1800 * time.Millisecond)
 			v = append(v, settled(t))
 		}
 		report(name+" settle", v)
@@ -341,16 +380,9 @@ func main() {
 		a := float64(i) / 125 * 2 * math.Pi * 2
 		p.emit([3]int32{3, 0, int32(128 + 120*math.Cos(a))}, [3]int32{3, 1, int32(128 + 120*math.Sin(a))})
 	})
-	if h, _ := runtimeAsk("cpu_hdmi_status"); strings.Contains(h, "\"cpu_hdmi\"") {
-		fmt.Println("HDMI:", h[strings.Index(h, "\"cpu_hdmi\""):])
-	} else {
-		fmt.Println("HDMI: no cpu_hdmi in", len(h), "bytes")
-	}
-	mu.Lock()
-	l, n := frames[len(frames)-1], len(frames)
-	fmt.Printf("frame interval %.1f ms\n", float64(l.ns-frames[0].ns)/1e6/float64(n-1))
-	mu.Unlock()
+	hdmi("while playing", 5*time.Second)
+	l := grab()
 	if len(os.Args) > 1 {
-		die(os.WriteFile(os.Args[1], append(l.head[:], l.data...), 0o644))
+		die(os.WriteFile(os.Args[1], l.data, 0o644))
 	}
 }

@@ -1,20 +1,21 @@
 #!/bin/sh
-# on the kit: kitrun.sh PACKAGE_ID
+# on the kit: kitrun.sh PACKAGE_ID [ours: the package is a leftover of an earlier run]
 A=http://127.0.0.1:8787; F="/tmp/padlag/fogcast --api $A --json"; cd /tmp/padlag; ID=$1
 val() { sed -n "s/.*\"$1\": *\"\([^\"]*\)\".*/\1/p" | head -1; }
+# the kit answers BUSY for a while after a stop
+again() { for i in 1 2 3 4 5 6 7 8 9 10; do R=$("$@"); case "$R" in *BUSY*) sleep 5;; *) break;; esac; done; echo "$R" | head -c 300; echo; }
 had=$(curl -s $A/api/v1/core-packages | grep -c "\"package_id\":\"$ID\"")
 grep -o '"fogcast":"[0-9a-f]*' /run/fogcast/software/current/manifest.json; echo "had package: $had"
-$F core-install $ID.fcore | head -c 300; echo
-M=$($F core-media-install padlag.rom); echo "$M" | head -c 400; echo; M=$(echo "$M" | val media_id)
-E=$($F core-entry "Pad lag test" $ID); echo "$E" | head -c 500; echo
-G=$(echo "$E" | val game_id); [ -n "$G" ] || G=$(echo "$E" | val id)
+$F core-install $ID.fcore | head -c 100; echo
+M=$($F core-media-install padlag.rom | val media_id); echo "media $M"
+G=$($F core-entry "Pad lag test" $ID | val game_id); echo "game $G"
 curl -s -X PUT -H 'Content-Type: application/json' -d "{\"package_id\":\"$ID\",\"rom_id\":\"amiga-kickstart\",\"expected_media_id\":\"\",\"media_id\":\"$M\"}" $A/api/v1/library/core-entries/$G/rom | head -c 300; echo
-for try in 1 2 3 4; do L=$($F launch $G); echo "$L" | head -c 400; echo
- case "$L" in *'"state":"active"'*) break;; esac; echo "launch $try failed"; sleep 10; done
-sleep 45
-./padlag last.frame
-$F stop | head -c 200; echo; sleep 3
-$F core-remove $G | head -c 200; echo
-[ "$had" = 0 ] && curl -s -X DELETE $A/api/v1/target/core-packages/$ID | head -c 200; echo
-curl -s -X DELETE $A/api/v1/library/storage/unused-media/$M | head -c 200; echo
+for try in 1 2 3 4; do L=$($F launch $G); echo "$L" | head -c 250; echo
+ case "$L" in *'"state":"active"'*) sleep 40; ./padlag last.frame; break;; esac; echo "launch $try failed"; sleep 10; done
+$F stop | head -c 100; echo
+again $F core-remove $G
+[ "$2" = ours ] && had=0
+[ "$had" = 0 ] && again curl -s -X DELETE $A/api/v1/target/core-packages/$ID
+echo "package still there: $(curl -s $A/api/v1/core-packages | grep -c "\"package_id\":\"$ID\"")"
+again curl -s -X DELETE $A/api/v1/library/storage/unused-media/$M
 curl -s $A/api/v1/session | grep -o '"state":"idle"' | head -1

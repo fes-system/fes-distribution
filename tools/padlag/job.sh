@@ -7,6 +7,11 @@ put() { $S $K -i "cat > /tmp/padlag/$2 && chmod 755 /tmp/padlag/$2" < "$1"; }
 trap '$S $K "rm -rf /tmp/padlag"' EXIT
 $S $K 'mkdir -p /tmp/padlag'
 put $W/fogcast-cli fogcast; put $W/padlag padlag; put $W/kitrun.sh kitrun.sh; put "$P" $(basename $P); put "$2" padlag.rom
+if [ -n "$STREAM" ]; then # a viewer like the monitor page, on this machine
+ IP=$($S $K 'echo $SSH_CONNECTION' | cut -d' ' -f3); T=$($S $K "grep '^token' /media/fat/fogcast/agent.toml | cut -d= -f2 | xargs")
+ (while :; do curl -s -m 600 -H "Authorization: Bearer $T" "http://$IP:8182/v1/display/stream?source=$STREAM&format=raw&fps=30" | tail -c +1 | wc -c; sleep 2; done > $O/stream.log) & V=$!
+ trap 'pkill -P $V; kill $V; $S $K "rm -rf /tmp/padlag"' EXIT
+fi
 $S $K "sh /tmp/padlag/kitrun.sh $(basename $P .fcore)" > $O/run.log 2>&1
 $S $K 'cat /tmp/padlag/last.frame' > $O/last.frame; $S $K 'tail -n 150 /run/fogcast/software/supervisor.log' > $O/kit.log
-echo $O > $W/out/last; grep -q "RESULT stick circles" $O/run.log
+echo $O > $W/out/last; $S $K 'grep -c "gamepad \\"Sony" /run/fogcast/software/supervisor.log' >> $O/run.log; grep -q "RESULT stick circles" $O/run.log
