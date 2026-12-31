@@ -301,7 +301,7 @@ release_scope = "held-back"
 family = "nds"
 origin = "native"
 repo = "https://github.com/fes-system/fes-nds"
-commit = "029412a9a18ebc0267e07d2ace8811eb063c0973"
+commit = "29260f9e9b8e3fdef445e10c39a844ab33c83c0c"
 
 [[cores]]
 core_id = "mister.solomonskey"
