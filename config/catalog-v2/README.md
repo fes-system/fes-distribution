@@ -9,6 +9,50 @@ It records per core only what a sealed `.fcore` does not carry: `release_scope`,
 programming profile, ABI and interfaces are read from each archive at publish
 time, and a spec value that disagrees with the archive fails the publish.
 
+## Open C64
+
+The two `fes.c64` packages share one `c64-firmware` default. A fresh install
+can start BASIC without a disk. A firmware selection made by the user
+takes precedence. The C64 disk shelf accepts 35-track D64 images and the
+Datassette plays TAP files. Saving a program uses the writable disk.
+
+Both packages also offer Field Notes 64, a BASIC notebook. The catalog
+installs it as a starter disk. It leaves the drive empty at boot. In
+**Your disks**, select **New Field Notes 64 notebook** and then **Make
+the notebook**. Start that disk, press Shift+Escape at READY and wait
+for the notebook. Use 1 to edit a line, Return to finish, W then 1 to
+write a page, and R then 1 to reopen it. Each notebook has eight slots.
+A new blank disk is still a separate choice. Updating or removing the
+starter disk leaves personal notebooks alone.
+
+Before the first listing, confirm every kit following the channel reads
+catalog firmware, record the approval required by
+[ADR 0014](https://github.com/fes-system/fes/blob/main/docs/adr/0014-firmware-from-the-catalog.md)
+and verify the nightly at the FES pin. Both qualified C64 packages must
+expose `fes.media.c64-disk-write` and `fes.media.c64-tape` for these media
+hints. Keep the existing channel intact if any check is missing.
+
+The nightly workflow runs a build check before qualifying the pinned
+cores. When the publisher runs `nightly_catalog.py stage`, it builds the
+two declared objects again from that pin in its private working directory.
+It ignores stale files in the distribution checkout. To test the same
+build without a feed or signing keys, run from the distribution root with
+`FES` set to the absolute path of a clean checkout of the pushed FES pin.
+
+```sh
+set -eu
+export FES_DISTRIBUTION="$PWD"
+python3 "$FES/scripts/nightly_catalog.py" check-firmware
+```
+
+Each `dir = "generated-firmware/<id>"` selects a catalog recipe at the FES
+pin. An incompatible pin stops the build. Check the signed index and
+verified archives for one `fes-open-c64` ROM (36 KiB) and one
+`field-notes-64` disk (174848 bytes), their licence texts and source
+records. Test notebook creation, disk save and reopening after restart.
+Confirm a user's own ROM selection survives installation. Keep the [corresponding sources](https://github.com/fes-system/fes/blob/main/docs/bundled-firmware.md#fes-open-c64)
+available at the pinned revision. Never commit generated images.
+
 ## Core options
 
 A native core can supply a `fes/options.json` file in its own source tree.
