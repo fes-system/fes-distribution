@@ -1461,6 +1461,261 @@ archive = "fcore/de25_nano/fes.amiga-cd32-ntsc.fcore"
   value = "Kept for each game and disc"
 
 [[cores]]
+core_id = "fes.amiga-4000"
+label = "Amiga 4000 with 68030"
+system = "amiga"
+family_id = "fes.amiga"
+core_class = "computer"
+standing = "experimental"
+release_scope = "held-back"
+license = "GPL-3.0-or-later"
+archive = "fcore/de25_nano/fes.amiga-4000.fcore"
+
+  [cores.compatibility]
+  platform = "de25_nano"
+
+  [cores.media_profile]
+  extensions = [".adf"]
+  requires_media = false
+  supports_saves = false
+  firmware_file = "a 512 KiB Kickstart 3.0 or 3.1 ROM for the A4000"
+
+  [cores.presentation]
+  maker = "Commodore"
+  year = "1992"
+  family_label = "Amiga"
+  order = 264
+  mark = "A4000"
+  model = "A4000 68030"
+  media = "Disk .adf"
+  hint = "DF0:  ·  880K .adf disk"
+  drive = "DF0:"
+  room = "example.core"
+
+  [[cores.presentation.facts]]
+  label = "Memory"
+  value = "2M chip, 64M fast"
+
+  [[cores.presentation.facts]]
+  label = "Processor"
+  value = "68030 with a 68882 FPU, 28 MHz"
+
+  [[cores.presentation.facts]]
+  label = "Chips"
+  value = "AGA: Alice, Lisa and Paula"
+
+  [[cores.presentation.facts]]
+  label = "Joysticks"
+  value = "Pad 1 is port 2, pad 2 is port 1"
+
+  [[cores.presentation.facts]]
+  label = "Drives"
+  value = "DF0: and DF1:. DF1: is there only with a disk at start"
+
+  [[cores.presentation.facts]]
+  label = "Hard disk"
+  value = "Optional .img"
+
+[[cores]]
+core_id = "fes.amiga-4000-ntsc"
+label = "Amiga 4000 with 68030 (NTSC)"
+system = "amiga"
+family_id = "fes.amiga"
+core_class = "computer"
+standing = "experimental"
+release_scope = "held-back"
+license = "GPL-3.0-or-later"
+archive = "fcore/de25_nano/fes.amiga-4000-ntsc.fcore"
+
+  [cores.compatibility]
+  platform = "de25_nano"
+
+  [cores.media_profile]
+  extensions = [".adf"]
+  requires_media = false
+  supports_saves = false
+  firmware_file = "a 512 KiB Kickstart 3.0 or 3.1 ROM for the A4000"
+
+  [cores.presentation]
+  maker = "Commodore"
+  year = "1992"
+  family_label = "Amiga"
+  order = 265
+  mark = "A4000"
+  model = "A4000 68030 NTSC"
+  media = "Disk .adf"
+  hint = "DF0:  ·  880K .adf disk"
+  drive = "DF0:"
+  room = "example.core"
+
+  [[cores.presentation.facts]]
+  label = "Memory"
+  value = "2M chip, 64M fast"
+
+  [[cores.presentation.facts]]
+  label = "Processor"
+  value = "68030 with a 68882 FPU, 28 MHz"
+
+  [[cores.presentation.facts]]
+  label = "Chips"
+  value = "AGA: Alice, Lisa and Paula"
+
+  [[cores.presentation.facts]]
+  label = "Joysticks"
+  value = "Pad 1 is port 2, pad 2 is port 1"
+
+  [[cores.presentation.facts]]
+  label = "Drives"
+  value = "DF0: and DF1:. DF1: is there only with a disk at start"
+
+  [[cores.presentation.facts]]
+  label = "Hard disk"
+  value = "Optional .img"
+
+[[cores]]
+core_id = "fes.amiga-4000-fast"
+label = "Amiga 4000 with fast 680x0"
+system = "amiga"
+family_id = "fes.amiga"
+core_class = "computer"
+standing = "experimental"
+release_scope = "held-back"
+license = "GPL-3.0-or-later"
+archive = "fcore/de25_nano/fes.amiga-4000-fast.fcore"
+
+  [cores.compatibility]
+  platform = "de25_nano"
+
+  [cores.media_profile]
+  extensions = [".adf"]
+  requires_media = false
+  supports_saves = false
+  firmware_file = "a 512 KiB Kickstart 3.1 ROM for the A4000"
+
+  [cores.presentation]
+  maker = "Commodore"
+  year = "1992"
+  family_label = "Amiga"
+  order = 266
+  mark = "A4000"
+  model = "A4000 fast 680x0"
+  media = "Disk .adf"
+  hint = "DF0:  ·  880K .adf disk"
+  drive = "DF0:"
+  room = "example.core"
+
+  [[cores.presentation.facts]]
+  label = "Memory"
+  value = "2M chip, 64M fast"
+
+  [[cores.presentation.facts]]
+  label = "Processor"
+  value = "Runs 68040 programs, with FPU, 170 MHz"
+
+  [[cores.presentation.facts]]
+  label = "Chips"
+  value = "AGA: Alice, Lisa and Paula"
+
+  [[cores.presentation.facts]]
+  label = "Joysticks"
+  value = "Pad 1 is port 2, pad 2 is port 1"
+
+  [[cores.presentation.facts]]
+  label = "Drives"
+  value = "DF0: and DF1:. DF1: is there only with a disk at start"
+
+  [[cores.presentation.facts]]
+  label = "Hard disk"
+  value = "Optional .img, best with 68040.library"
+
+[[cores]]
+core_id = "fes.amiga-4000-fast-ntsc"
+label = "Amiga 4000 with fast 680x0 (NTSC)"
+system = "amiga"
+family_id = "fes.amiga"
+core_class = "computer"
+standing = "experimental"
+release_scope = "held-back"
+license = "GPL-3.0-or-later"
+archive = "fcore/de25_nano/fes.amiga-4000-fast-ntsc.fcore"
+
+  [cores.compatibility]
+  platform = "de25_nano"
+
+  [cores.media_profile]
+  extensions = [".adf"]
+  requires_media = false
+  supports_saves = false
+  firmware_file = "a 512 KiB Kickstart 3.1 ROM for the A4000"
+
+  [cores.presentation]
+  maker = "Commodore"
+  year = "1992"
+  family_label = "Amiga"
+  order = 267
+  mark = "A4000"
+  model = "A4000 fast 680x0 NTSC"
+  media = "Disk .adf"
+  hint = "DF0:  ·  880K .adf disk"
+  drive = "DF0:"
+  room = "example.core"
+
+  [[cores.presentation.facts]]
+  label = "Memory"
+  value = "2M chip, 64M fast"
+
+  [[cores.presentation.facts]]
+  label = "Processor"
+  value = "Runs 68040 programs, with FPU, 172 MHz"
+
+  [[cores.presentation.facts]]
+  label = "Chips"
+  value = "AGA: Alice, Lisa and Paula"
+
+  [[cores.presentation.facts]]
+  label = "Joysticks"
+  value = "Pad 1 is port 2, pad 2 is port 1"
+
+  [[cores.presentation.facts]]
+  label = "Drives"
+  value = "DF0: and DF1:. DF1: is there only with a disk at start"
+
+  [[cores.presentation.facts]]
+  label = "Hard disk"
+  value = "Optional .img, best with 68040.library"
+
+[[cores]]
+core_id = "fes.model3"
+label = "Sega Model 3"
+system = "model3"
+family_id = "fes.model3"
+description = "Sega Model 3 Step 1.0 to 2.1 arcade hardware (PowerPC 603e, Real3D, SCSP)"
+core_class = "arcade"
+standing = "supported"
+release_scope = "v2"
+license = "GPL-3.0-or-later"
+archive = "fcore/de25_nano/fes.model3.fcore"
+
+  [cores.compatibility]
+  platform = "de25_nano"
+
+  [cores.media_profile]
+  extensions = [".zip"]
+  requires_media = true
+  supports_saves = true
+
+  [cores.presentation]
+  maker = "Sega"
+  year = "1996"
+  family_label = "Sega Model 3"
+  order = 268
+  mark = "M3"
+  model = "Step 1.0 to 2.1"
+  media = "MAME ROM .zip"
+  hint = "Model 3 arcade ROM set (.zip), MAME 0.256 names"
+  room = "example.core"
+
+[[cores]]
 core_id = "fes.nds"
 label = "Nintendo DS"
 system = "nds"
