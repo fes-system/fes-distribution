@@ -241,7 +241,7 @@ commit = "e54be8051b0466a800bc609f25232168eff0bbce"
 family = "c64"
 origin = "native"
 repo = "https://github.com/fes-system/fes-c64"
-commit = "2bcec3b62d33878d36397783f20671bec949c259"
+commit = "31e69f80aa7940135235c2cd268ca7c4d629855f"
 
 [[cores]]
 family = "cdi"
