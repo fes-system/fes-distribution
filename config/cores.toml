@@ -310,3 +310,9 @@ repo = "https://github.com/fes-system/Arcade-SolomonsKey_MiSTer"
 commit = "5a71cde773a6924da479c9de380e0c9c10b057c1"
 boards = ["de25-nano"]
 release_scope = "held-back"
+
+[[cores]]
+family = "model3"
+origin = "native"
+repo = "https://github.com/fes-system/fes-model3"
+commit = "071e341f496630e560cc25bfbad262a2593511b2"
