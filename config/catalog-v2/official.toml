@@ -14,6 +14,13 @@
 publisher_id = "org.fes.official"
 channel = "stable"
 
+# Both fes.c64 packages share one ROM and one starter disk. See README.md.
+[[firmware]]
+dir = "generated-firmware/fes-open-c64"
+
+[[firmware]]
+dir = "generated-firmware/field-notes-64"
+
 [[cores]]
 core_id = "fes.pong"
 label = "Pong"
@@ -94,7 +101,7 @@ license = "GPL-3.0-or-later"
 archive = "fcore/de10_nano/fes.c64.fcore"
 
   [cores.media_profile]
-  extensions = [".d64"]
+  extensions = [".d64", ".tap"]
   requires_media = false
   supports_saves = false
   firmware_file = "one 36 KiB image: BASIC, KERNAL and character ROMs, then the 1541 drive ROM"
@@ -106,9 +113,12 @@ archive = "fcore/de10_nano/fes.c64.fcore"
   order = 100
   mark = "C64"
   model = "C64 and C64C"
-  media = "Disk .d64"
-  hint = "Drive  ·  1541  ·  unit 0"
+  media = "Disk .d64 and tape .tap"
+  disk = "Disk .d64"
+  cassette = "Tape .tap"
+  hint = "1541 drive  ·  Datassette"
   drive = "Drive 8"
+  shelf = true
   room = "example.core"
 
   [[cores.presentation.facts]]
@@ -129,7 +139,7 @@ archive = "fcore/de10_nano/fes.c64.fcore"
 
   [[cores.presentation.facts]]
   label = "Drives"
-  value = "One 1541 disk drive. No tape or cartridge yet"
+  value = "Writable 1541 disk and Datassette playback"
 
 [[cores]]
 core_id = "fes.spectrum"
@@ -478,7 +488,7 @@ archive = "fcore/de25_nano/fes.c64.fcore"
   platform = "de25_nano"
 
   [cores.media_profile]
-  extensions = [".d64"]
+  extensions = [".d64", ".tap"]
   requires_media = false
   supports_saves = false
   firmware_file = "one 36 KiB image: BASIC, KERNAL and character ROMs, then the 1541 drive ROM"
@@ -490,9 +500,12 @@ archive = "fcore/de25_nano/fes.c64.fcore"
   order = 100
   mark = "C64"
   model = "C64 and C64C"
-  media = "Disk .d64"
-  hint = "Drive  ·  1541  ·  unit 0"
+  media = "Disk .d64 and tape .tap"
+  disk = "Disk .d64"
+  cassette = "Tape .tap"
+  hint = "1541 drive  ·  Datassette"
   drive = "Drive 8"
+  shelf = true
   room = "example.core"
 
   [[cores.presentation.facts]]
@@ -513,7 +526,7 @@ archive = "fcore/de25_nano/fes.c64.fcore"
 
   [[cores.presentation.facts]]
   label = "Drives"
-  value = "One 1541 disk drive. No tape or cartridge yet"
+  value = "Writable 1541 disk and Datassette playback"
 
 [[cores]]
 core_id = "fes.spectrum"
