@@ -332,3 +332,11 @@ family = "model3"
 origin = "native"
 repo = "https://github.com/fes-system/fes-model3"
 commit = "071e341f496630e560cc25bfbad262a2593511b2"
+
+[[cores]]
+core_id = "mister.ninjakun"
+origin = "mister-port"
+repo = "https://github.com/fes-system/Arcade-NinjaKun_MiSTer"
+commit = "70261099ef761ecbabdc9f6f309124a87c36ab2e"
+boards = ["de25-nano"]
+release_scope = "held-back"
