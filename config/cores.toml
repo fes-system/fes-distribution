@@ -339,4 +339,4 @@ origin = "mister-port"
 repo = "https://github.com/fes-system/Arcade-NinjaKun_MiSTer"
 commit = "70261099ef761ecbabdc9f6f309124a87c36ab2e"
 boards = ["de25-nano"]
-release_scope = "held-back"
+release_scope = "v2"
