@@ -251,7 +251,7 @@ commit = "8cbf859b5946b86872402cf6471e07a2da0d3893"
 family = "zx81"
 origin = "native"
 repo = "https://github.com/fes-system/fes-zx81"
-commit = "e54be8051b0466a800bc609f25232168eff0bbce"
+commit = "fcc5a4d31f4b7a4b77730bbb9a7edbbd384db994"
 
 [[cores]]
 family = "c64"
