@@ -347,7 +347,7 @@ release_scope = "held-back"
 family = "model3"
 origin = "native"
 repo = "https://github.com/fes-system/fes-model3"
-commit = "ba1dd1fc28a3da07efd3127cdfbd0c07b76ba657"
+commit = "63b1309b96dd233cbbbe563414589e4bf124bb7e"
 
 [[cores]]
 core_id = "mister.ninjakun"
