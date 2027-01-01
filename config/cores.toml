@@ -285,7 +285,7 @@ commit = "626f3f080672b8403b3f517f768b2e041e139f41"
 core_id = "mister.fes-pce"
 origin = "mister-port"
 repo = "https://github.com/fes-system/fes-pce"
-commit = "83f19b002a415e225b467148cb0a197bd8deb797"
+commit = "98188fc6931cf5e1aa2452df3fce84a790bc256e"
 boards = ["de25-nano"]
 release_scope = "v2"
 
