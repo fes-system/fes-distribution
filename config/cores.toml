@@ -73,7 +73,7 @@ release_scope = "v2"
 core_id = "mister.gameboy"
 origin = "mister-port"
 repo = "https://github.com/fes-system/Gameboy_MiSTer"
-commit = "671e4ec2ca3b521f11c4ef1df4e30b1c18ff07a7"
+commit = "17e9bc37e416a42dbf35baaf828348b29f7cd021"
 boards = ["de25-nano"]
 release_scope = "v2"
 
