@@ -295,7 +295,7 @@ origin = "mister-port"
 repo = "https://github.com/fes-system/Arcade-Sprint1_MiSTer"
 commit = "eed9fec6fb3d443433eae9891619c6f1dc58b105"
 boards = ["de25-nano"]
-release_scope = "held-back"
+release_scope = "v2"
 
 [[cores]]
 core_id = "mister.sprint2"
@@ -303,7 +303,7 @@ origin = "mister-port"
 repo = "https://github.com/fes-system/Arcade-Sprint2_MiSTer"
 commit = "3c5f420d8a226d85b965470e55e5c3feddb921c0"
 boards = ["de25-nano"]
-release_scope = "held-back"
+release_scope = "v2"
 
 [[cores]]
 core_id = "mister.superbreakout"
@@ -311,7 +311,7 @@ origin = "mister-port"
 repo = "https://github.com/fes-system/Arcade-SuperBreakout_MiSTer"
 commit = "60fcff35ef723c7a1a253f96eb54346a4b9f9572"
 boards = ["de25-nano"]
-release_scope = "held-back"
+release_scope = "v2"
 
 [[cores]]
 core_id = "mister.ultratank"
@@ -327,7 +327,7 @@ origin = "mister-port"
 repo = "https://github.com/fes-system/Arcade-RushnAttack_MiSTer"
 commit = "4ffce60efe68054b7938b3f7e50d0bd400b8dc13"
 boards = ["de25-nano"]
-release_scope = "held-back"
+release_scope = "v2"
 
 [[cores]]
 family = "nds"
@@ -341,7 +341,7 @@ origin = "mister-port"
 repo = "https://github.com/fes-system/Arcade-SolomonsKey_MiSTer"
 commit = "5a71cde773a6924da479c9de380e0c9c10b057c1"
 boards = ["de25-nano"]
-release_scope = "held-back"
+release_scope = "v2"
 
 [[cores]]
 family = "model3"
