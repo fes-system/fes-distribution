@@ -324,7 +324,7 @@ system = "pc286"
 family_id = "fes.pc286"
 core_class = "computer"
 standing = "experimental"
-release_scope = "held-back"
+release_scope = "v2"
 license = "GPL-3.0-only"
 archive = "fcore/de10_nano/fes.pc286.fcore"
 
