@@ -105,7 +105,7 @@ release_scope = "v2"
 core_id = "mister.timepilot"
 origin = "mister-port"
 repo = "https://github.com/fes-system/Arcade-TimePilot_MiSTer"
-commit = "ad3f2915cb96c1c6524a623f41dfd525827e287c"
+commit = "fc22ef4f92b610fdbcb18672851f51c19f20b094"
 boards = ["de25-nano"]
 release_scope = "v2"
 
