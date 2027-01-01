@@ -185,7 +185,7 @@ release_scope = "v2"
 core_id = "mister.jtcps1"
 origin = "mister-port"
 repo = "https://github.com/fes-system/jtcores"
-commit = "5223538155a0291857c1a09f38493cc6dd20d297"
+commit = "6fc23149c263a9ede6182b491281e02885c4ce7e"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -193,7 +193,7 @@ release_scope = "v2"
 core_id = "mister.jtcps15"
 origin = "mister-port"
 repo = "https://github.com/fes-system/jtcores"
-commit = "5223538155a0291857c1a09f38493cc6dd20d297"
+commit = "6fc23149c263a9ede6182b491281e02885c4ce7e"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -201,7 +201,23 @@ release_scope = "v2"
 core_id = "mister.jtcps2"
 origin = "mister-port"
 repo = "https://github.com/fes-system/jtcores"
-commit = "5223538155a0291857c1a09f38493cc6dd20d297"
+commit = "6fc23149c263a9ede6182b491281e02885c4ce7e"
+boards = ["de25-nano"]
+release_scope = "v2"
+
+[[cores]]
+core_id = "mister.jtharier"
+origin = "mister-port"
+repo = "https://github.com/fes-system/jtcores"
+commit = "6fc23149c263a9ede6182b491281e02885c4ce7e"
+boards = ["de25-nano"]
+release_scope = "v2"
+
+[[cores]]
+core_id = "mister.jtoutrun"
+origin = "mister-port"
+repo = "https://github.com/fes-system/jtcores"
+commit = "6fc23149c263a9ede6182b491281e02885c4ce7e"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -209,7 +225,7 @@ release_scope = "v2"
 core_id = "mister.jts16"
 origin = "mister-port"
 repo = "https://github.com/fes-system/jtcores"
-commit = "5223538155a0291857c1a09f38493cc6dd20d297"
+commit = "6fc23149c263a9ede6182b491281e02885c4ce7e"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -217,7 +233,7 @@ release_scope = "v2"
 core_id = "mister.jts16b"
 origin = "mister-port"
 repo = "https://github.com/fes-system/jtcores"
-commit = "5223538155a0291857c1a09f38493cc6dd20d297"
+commit = "6fc23149c263a9ede6182b491281e02885c4ce7e"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -225,7 +241,7 @@ release_scope = "v2"
 core_id = "mister.jts18"
 origin = "mister-port"
 repo = "https://github.com/fes-system/jtcores"
-commit = "5223538155a0291857c1a09f38493cc6dd20d297"
+commit = "6fc23149c263a9ede6182b491281e02885c4ce7e"
 boards = ["de25-nano"]
 release_scope = "v2"
 
