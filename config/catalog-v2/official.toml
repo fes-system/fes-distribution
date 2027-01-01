@@ -1698,6 +1698,63 @@ archive = "fcore/de25_nano/fes.amiga-4000-fast-ntsc.fcore"
   value = "Optional .img, best with 68040.library"
 
 [[cores]]
+core_id = "fes.amiga-next"
+label = "AmigaNext"
+system = "amiga"
+family_id = "fes.amiga"
+description = "An Amiga that was never built, with 720p true colour graphics and 16-bit sound, for the open system AROS"
+core_class = "computer"
+standing = "experimental"
+release_scope = "held-back"
+license = "GPL-3.0-or-later"
+archive = "fcore/de25_nano/fes.amiga-next.fcore"
+
+  [cores.compatibility]
+  platform = "de25_nano"
+
+  [cores.media_profile]
+  extensions = [".adf"]
+  requires_media = false
+  supports_saves = false
+  firmware_file = "the 1 MiB AROS ROM for the AmigaNext, made from AROS's free download"
+
+  [cores.presentation]
+  maker = "FES"
+  year = "2027"
+  family_label = "Amiga"
+  order = 269
+  mark = "NEXT"
+  model = "AmigaNext"
+  media = "Disk .adf"
+  hint = "DF0:  ·  880K .adf disk"
+  drive = "DF0:"
+  room = "example.core"
+
+  [[cores.presentation.facts]]
+  label = "Memory"
+  value = "2M chip, 64M fast, 127M graphics"
+
+  [[cores.presentation.facts]]
+  label = "Processor"
+  value = "Runs 68040 programs, with FPU, 170 MHz"
+
+  [[cores.presentation.facts]]
+  label = "Chips"
+  value = "AGA, a 720p graphics board and 16-bit sound"
+
+  [[cores.presentation.facts]]
+  label = "Joysticks"
+  value = "Pad 1 is port 2, pad 2 is port 1"
+
+  [[cores.presentation.facts]]
+  label = "Drives"
+  value = "DF0: and DF1:. DF1: is there only with a disk at start"
+
+  [[cores.presentation.facts]]
+  label = "Hard disk"
+  value = "An image with AROS starts the desktop"
+
+[[cores]]
 core_id = "fes.model3"
 label = "Sega Model 3"
 system = "model3"
