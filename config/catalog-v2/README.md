@@ -88,8 +88,9 @@ label changes so saved overrides still resolve.
 `release_scope` is the release plan as catalog data (fes-system/fes#1):
 
 - `v1`: the first release families (ZX81, Spectrum, C64, Atari ST).
-- `v2`: the PC lane (PC/XT, PC 386).
-- `held-back`: listed only under Show all cores.
+- `v2`: every other core that is past major development, experimental ones
+  included.
+- `held-back`: still in major development; listed only under Show all cores.
 
 Tenfoot shows a core by default only when its saved catalog entry says `v1` or
 `v2`. A core with no catalog entry (sideloaded) is held back.
