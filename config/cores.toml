@@ -317,9 +317,9 @@ release_scope = "v2"
 core_id = "mister.ultratank"
 origin = "mister-port"
 repo = "https://github.com/fes-system/Arcade-Ultratank_MiSTer"
-commit = "4a7562648717fbc3b4506042bfa26b02fcafdd3f"
+commit = "895cb1ac59b10fc159fbc7b6490e8b765ce6033c"
 boards = ["de25-nano"]
-release_scope = "held-back"
+release_scope = "v2"
 
 [[cores]]
 core_id = "mister.rshnatk"
