@@ -261,7 +261,7 @@ commit = "672cc984118b946e33920bb9bc04f8a5ec261959"
 family = "atari-st"
 origin = "native"
 repo = "https://github.com/fes-system/fes-atari-st"
-commit = "8cbf859b5946b86872402cf6471e07a2da0d3893"
+commit = "40169162b6fd44826a52274801882e64d9d654c3"
 
 [[cores]]
 family = "zx81"
