@@ -49,7 +49,7 @@ release_scope = "held-back"
 core_id = "mister.nes"
 origin = "mister-port"
 repo = "https://github.com/fes-system/NES_MiSTer"
-commit = "aace0bf7fa6803c8459f868e7b1f9bc51fe4100c"
+commit = "4dcc406fc3b51ca4517010fbd9b9a2a3ba05d04e"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -57,7 +57,7 @@ release_scope = "v2"
 core_id = "mister.snes"
 origin = "mister-port"
 repo = "https://github.com/fes-system/SNES_MiSTer"
-commit = "5466f1af1edbf01574686dc9fc4c377693bfc1a4"
+commit = "60538f56607d63e70973556568874935eb68fc16"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -65,7 +65,7 @@ release_scope = "v2"
 core_id = "mister.gba"
 origin = "mister-port"
 repo = "https://github.com/fes-system/GBA_MiSTer"
-commit = "76ff3274c4af1c0a90e9667b2f67371d4e4bdac2"
+commit = "2a27ede9c9c38475a28805db7652606f5121e69c"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -73,7 +73,7 @@ release_scope = "v2"
 core_id = "mister.gameboy"
 origin = "mister-port"
 repo = "https://github.com/fes-system/Gameboy_MiSTer"
-commit = "96c266bd86cc44075b1926c67d53733512ac4b0b"
+commit = "17e9bc37e416a42dbf35baaf828348b29f7cd021"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -81,7 +81,7 @@ release_scope = "v2"
 core_id = "mister.neogeo"
 origin = "mister-port"
 repo = "https://github.com/fes-system/NeoGeo_MiSTer"
-commit = "baa11b19f2ff433568295292ed594341cd99fc89"
+commit = "bd67d50f903254e9b7f0be7a38d596cfb282cb72"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -89,7 +89,7 @@ release_scope = "v2"
 core_id = "mister.pengo"
 origin = "mister-port"
 repo = "https://github.com/fes-system/Arcade-Pengo_MiSTer"
-commit = "6c204c20a075afe221c45cd89c66d909a5a3be39"
+commit = "6b3c996a85af51e2387ab979b9b89b1e12c01006"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -97,7 +97,7 @@ release_scope = "v2"
 core_id = "mister.taitosj"
 origin = "mister-port"
 repo = "https://github.com/fes-system/Arcade-TaitoSystemSJ_MiSTer"
-commit = "28a347bf9dbac32397cfc4fff5ead083efb020c1"
+commit = "291ab995e2642a94aef3fb94d9b706b9bc2083ca"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -105,7 +105,7 @@ release_scope = "v2"
 core_id = "mister.timepilot"
 origin = "mister-port"
 repo = "https://github.com/fes-system/Arcade-TimePilot_MiSTer"
-commit = "f72a3665bbdfe9fb31b77353c8fcceb6aec4a3ee"
+commit = "fc22ef4f92b610fdbcb18672851f51c19f20b094"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -113,7 +113,7 @@ release_scope = "v2"
 core_id = "mister.ladybug"
 origin = "mister-port"
 repo = "https://github.com/fes-system/Arcade-LadyBug_MiSTer"
-commit = "015ad07a76d8daf92167c69348efa38389f491ab"
+commit = "e59ccc75e5b13df86b0c7890cab559050d4a6878"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -129,7 +129,7 @@ release_scope = "v2"
 core_id = "mister.psx"
 origin = "mister-port"
 repo = "https://github.com/fes-system/PSX_MiSTer"
-commit = "66f9ed01c90591200e9231ccb71557d4219364f0"
+commit = "6ff0636c0ca99c4bf759748372ddba8745071b77"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -145,7 +145,7 @@ release_scope = "v2"
 core_id = "mister.pacman"
 origin = "mister-port"
 repo = "https://github.com/fes-system/Arcade-Pacman_MiSTer"
-commit = "9319fed97a8d793819cfe245c4da41e6a45a0350"
+commit = "74cfbff5c5e91d090ee32bd9a94e98aa0574b384"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -161,7 +161,7 @@ release_scope = "v2"
 core_id = "mister.megadrive"
 origin = "mister-port"
 repo = "https://github.com/fes-system/MegaDrive_MiSTer"
-commit = "9eaeb1eba473b539bcbfdd627838704286d31568"
+commit = "10423040912cf58aff36ce5bd936770d3234f55f"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -169,15 +169,31 @@ release_scope = "v2"
 core_id = "mister.megacd"
 origin = "mister-port"
 repo = "https://github.com/fes-system/MegaCD_MiSTer"
-commit = "6465f148f1ab8bdcc634a1531bc0fe98b7c2fd91"
+commit = "3f3e3ebaaf5147e2113a333639a425f3cb6c7e60"
 boards = ["de25-nano"]
-release_scope = "held-back"
+release_scope = "v2"
+
+[[cores]]
+core_id = "mister.colecovision"
+origin = "mister-port"
+repo = "https://github.com/fes-system/ColecoVision_MiSTer"
+commit = "805009d019a93e5b06693a5ccb8fe60b49f1f7ae"
+boards = ["de25-nano"]
+release_scope = "v2"
 
 [[cores]]
 core_id = "mister.jtcps1"
 origin = "mister-port"
 repo = "https://github.com/fes-system/jtcores"
-commit = "9b71082d4682a498429d57e083dc11d28fc26330"
+commit = "e20043b628deec3a0eaedfeeebe0b5c47266c50b"
+boards = ["de25-nano"]
+release_scope = "v2"
+
+[[cores]]
+core_id = "mister.jtcps15"
+origin = "mister-port"
+repo = "https://github.com/fes-system/jtcores"
+commit = "e20043b628deec3a0eaedfeeebe0b5c47266c50b"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -185,7 +201,55 @@ release_scope = "v2"
 core_id = "mister.jtcps2"
 origin = "mister-port"
 repo = "https://github.com/fes-system/jtcores"
-commit = "9b71082d4682a498429d57e083dc11d28fc26330"
+commit = "e20043b628deec3a0eaedfeeebe0b5c47266c50b"
+boards = ["de25-nano"]
+release_scope = "v2"
+
+[[cores]]
+core_id = "mister.jtharier"
+origin = "mister-port"
+repo = "https://github.com/fes-system/jtcores"
+commit = "e20043b628deec3a0eaedfeeebe0b5c47266c50b"
+boards = ["de25-nano"]
+release_scope = "v2"
+
+[[cores]]
+core_id = "mister.jtoutrun"
+origin = "mister-port"
+repo = "https://github.com/fes-system/jtcores"
+commit = "e20043b628deec3a0eaedfeeebe0b5c47266c50b"
+boards = ["de25-nano"]
+release_scope = "v2"
+
+[[cores]]
+core_id = "mister.jts16"
+origin = "mister-port"
+repo = "https://github.com/fes-system/jtcores"
+commit = "e20043b628deec3a0eaedfeeebe0b5c47266c50b"
+boards = ["de25-nano"]
+release_scope = "v2"
+
+[[cores]]
+core_id = "mister.jts16b"
+origin = "mister-port"
+repo = "https://github.com/fes-system/jtcores"
+commit = "e20043b628deec3a0eaedfeeebe0b5c47266c50b"
+boards = ["de25-nano"]
+release_scope = "v2"
+
+[[cores]]
+core_id = "mister.jts18"
+origin = "mister-port"
+repo = "https://github.com/fes-system/jtcores"
+commit = "e20043b628deec3a0eaedfeeebe0b5c47266c50b"
+boards = ["de25-nano"]
+release_scope = "v2"
+
+[[cores]]
+core_id = "mister.jtshanon"
+origin = "mister-port"
+repo = "https://github.com/fes-system/jtcores"
+commit = "e20043b628deec3a0eaedfeeebe0b5c47266c50b"
 boards = ["de25-nano"]
 release_scope = "v2"
 
@@ -193,24 +257,110 @@ release_scope = "v2"
 family = "amiga"
 origin = "native"
 repo = "https://github.com/fes-system/fes-amiga"
-commit = "13cc9a51d6d9b25fd58a3a7898fec074606452d0"
+commit = "9495980fd381be427fe08a020db7824d1fc1f577"
 
 [[cores]]
 family = "spectrum"
 origin = "native"
 repo = "https://github.com/fes-system/fes-spectrum"
-commit = "3754d6b5a1a92a352b23514f94aaca8f2a8d485f"
+commit = "672cc984118b946e33920bb9bc04f8a5ec261959"
 
 [[cores]]
 family = "atari-st"
 origin = "native"
 repo = "https://github.com/fes-system/fes-atari-st"
-commit = "c2e083ed91ea5db19885f0ab7f33f1d4c74a3a2c"
+commit = "ec5b13319175803bd780a11c48f93de297c1b838"
+
+[[cores]]
+family = "zx81"
+origin = "native"
+repo = "https://github.com/fes-system/fes-zx81"
+commit = "fcc5a4d31f4b7a4b77730bbb9a7edbbd384db994"
+
+[[cores]]
+family = "c64"
+origin = "native"
+repo = "https://github.com/fes-system/fes-c64"
+commit = "31e69f80aa7940135235c2cd268ca7c4d629855f"
+
+[[cores]]
+family = "cdi"
+origin = "native"
+repo = "https://github.com/fes-system/fes-cdi"
+commit = "626f3f080672b8403b3f517f768b2e041e139f41"
 
 [[cores]]
 core_id = "mister.fes-pce"
 origin = "mister-port"
 repo = "https://github.com/fes-system/fes-pce"
-commit = "95db428e9fab58629a49c52444cb90be51f33424"
+commit = "98188fc6931cf5e1aa2452df3fce84a790bc256e"
 boards = ["de25-nano"]
-release_scope = "held-back"
+release_scope = "v2"
+
+[[cores]]
+core_id = "mister.sprint1"
+origin = "mister-port"
+repo = "https://github.com/fes-system/Arcade-Sprint1_MiSTer"
+commit = "eed9fec6fb3d443433eae9891619c6f1dc58b105"
+boards = ["de25-nano"]
+release_scope = "v2"
+
+[[cores]]
+core_id = "mister.sprint2"
+origin = "mister-port"
+repo = "https://github.com/fes-system/Arcade-Sprint2_MiSTer"
+commit = "3c5f420d8a226d85b965470e55e5c3feddb921c0"
+boards = ["de25-nano"]
+release_scope = "v2"
+
+[[cores]]
+core_id = "mister.superbreakout"
+origin = "mister-port"
+repo = "https://github.com/fes-system/Arcade-SuperBreakout_MiSTer"
+commit = "60fcff35ef723c7a1a253f96eb54346a4b9f9572"
+boards = ["de25-nano"]
+release_scope = "v2"
+
+[[cores]]
+core_id = "mister.ultratank"
+origin = "mister-port"
+repo = "https://github.com/fes-system/Arcade-Ultratank_MiSTer"
+commit = "895cb1ac59b10fc159fbc7b6490e8b765ce6033c"
+boards = ["de25-nano"]
+release_scope = "v2"
+
+[[cores]]
+core_id = "mister.rshnatk"
+origin = "mister-port"
+repo = "https://github.com/fes-system/Arcade-RushnAttack_MiSTer"
+commit = "4ffce60efe68054b7938b3f7e50d0bd400b8dc13"
+boards = ["de25-nano"]
+release_scope = "v2"
+
+[[cores]]
+family = "nds"
+origin = "native"
+repo = "https://github.com/fes-system/fes-nds"
+commit = "d1790f036bccf67e8a5ffe34f461e455aaa3642a"
+
+[[cores]]
+core_id = "mister.solomonskey"
+origin = "mister-port"
+repo = "https://github.com/fes-system/Arcade-SolomonsKey_MiSTer"
+commit = "5a71cde773a6924da479c9de380e0c9c10b057c1"
+boards = ["de25-nano"]
+release_scope = "v2"
+
+[[cores]]
+family = "model3"
+origin = "native"
+repo = "https://github.com/fes-system/fes-model3"
+commit = "63b1309b96dd233cbbbe563414589e4bf124bb7e"
+
+[[cores]]
+core_id = "mister.ninjakun"
+origin = "mister-port"
+repo = "https://github.com/fes-system/Arcade-NinjaKun_MiSTer"
+commit = "70261099ef761ecbabdc9f6f309124a87c36ab2e"
+boards = ["de25-nano"]
+release_scope = "v2"
